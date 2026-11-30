@@ -34,7 +34,7 @@ def _term_text(term):
     if t == "fx":
         return False, f"({term['p']}/{term['q']})x"
     if t == "grp":
-        return False, f"{term['m']}({side_text(term['inner'])})"
+        return term["m"] < 0, f"{abs(term['m'])}({side_text(term['inner'])})"
     return False, f"({side_text(term['inner'])}) / {term['d']}"
 
 
@@ -114,6 +114,28 @@ def _move_open(left, right):
             "move": "Open the parentheses: " + "; ".join(describe(g) for g in groups)}
 
 
+def _signed(n):
+    return f"−{-n}" if n < 0 else str(n)
+
+
+def _move_divide_group(left, right):
+    """m(x + b) = c: divide both sides by m first. With a negative m this skips a negative pile of x's."""
+    g, c = left[0], right[0]["v"]
+    m = _signed(g["m"])
+    return {"L": g["inner"], "R": [K(c // g["m"])], "move": f"Divide both sides by {m} (undoes the {m} ×)"}
+
+
+def _move_clear_bottoms(left, right):
+    """(x + b)/a = (x + d)/c: multiply both sides by a number both bottoms go into."""
+    a, c = left[0]["d"], right[0]["d"]
+    both = a * c // gcd(a, c)
+
+    def times(term, k):
+        return term["inner"] if k == 1 else [G(k, term["inner"])]
+    return {"L": times(left[0], both // a), "R": times(right[0], both // c),
+            "move": f"Multiply both sides by {both}: both bottoms, {a} and {c}, go into {both}"}
+
+
 def _move_times_div(left, right):
     d = left[0]["d"]
     return {"L": left[0]["inner"], "R": [K(_k_sum(right) * d)],
@@ -133,7 +155,13 @@ def solve(left, right):
         cur = states[-1]
         everything = cur["L"] + cur["R"]
         x_side = cur["L"] if any(is_x(t) for t in cur["L"]) else cur["R"]
-        if any(t["t"] == "grp" for t in everything):
+        lone_group = (len(cur["L"]) == 1 and cur["L"][0]["t"] == "grp" and len(cur["R"]) == 1
+                      and cur["R"][0]["t"] == "k" and cur["R"][0]["v"] % cur["L"][0]["m"] == 0)
+        if lone_group:
+            nxt = _move_divide_group(cur["L"], cur["R"])
+        elif len(cur["L"]) == 1 == len(cur["R"]) and cur["L"][0]["t"] == "div" == cur["R"][0]["t"]:
+            nxt = _move_clear_bottoms(cur["L"], cur["R"])
+        elif any(t["t"] == "grp" for t in everything):
             nxt = _move_open(cur["L"], cur["R"])
         elif any(t["t"] == "div" for t in everything):
             nxt = _move_times_div(cur["L"], cur["R"])

@@ -47,8 +47,11 @@ def times(quiz):
     lower, upper = quiz.multiplication_range
     table = getattr(quiz, "times_table", None)
     if table:
-        # Practice one table (or one of a list, like [3, 4]), on either side so both orders get learned.
-        if isinstance(table, (list, tuple)):
+        # Practice one table, or pick one each time: from a list like [3, 4] evenly, or from a dict like
+        # {3: 2, 6: 3} by weight. It goes on either side so both orders get learned.
+        if isinstance(table, dict):
+            table = random.choices(list(table), weights=list(table.values()))[0]
+        elif isinstance(table, (list, tuple)):
             table = random.choice(table)
         x, y = table, random.randint(lower, upper)
         if random.random() < 0.5:

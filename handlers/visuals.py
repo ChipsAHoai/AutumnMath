@@ -308,7 +308,11 @@ factor_venn_svg = factor_bins_svg
 
 # ---------- PERCENT: MONEY BAR ----------
 def _money(amount) -> str:
-    cents = round(amount * 100)
+    """Exact to a tenth of a cent, so a box worth $5.925 never shows a rounded-off $5.93."""
+    mills = round(amount * 1000)
+    if mills % 10:
+        return f"${mills // 1000}.{mills % 1000:03d}"
+    cents = mills // 10
     return f"${cents // 100}" if cents % 100 == 0 else f"${cents // 100}.{cents % 100:02d}"
 
 
@@ -318,7 +322,7 @@ def _swatch(x, y, fill, label, hatched=False):
     return box + _text(x + 24, y, label, size=14, anchor="start")
 
 
-def percent_bar_svg(whole: int, pct=None, part=None, sign=1, step: int = 1) -> str:
+def percent_bar_svg(whole, pct=None, part=None, sign=1, step: int = 1, note=None) -> str:
     """The whole price is 100%. A sale cuts a piece off the start of the bar; tax or a fee adds a piece past 100%."""
     width, x0, length, top, bar_height = 540, 30, 400, 74, 54
     finding_percent = pct is None
@@ -346,8 +350,9 @@ def percent_bar_svg(whole: int, pct=None, part=None, sign=1, step: int = 1) -> s
             x = x0 + length * tenth / 10
             parts.append(f'<path d="M{x:.1f} {top + 3} V{top + bar_height - 3}" stroke="{INK}" stroke-opacity="0.35" '
                          f'stroke-dasharray="4 3" />')
-        if step >= 2 and base == 10:
-            box = _money(whole / 10)
+        box = _money(whole / 10)
+        # Long values like $5.925 don't fit in a box; the caption below still gives 10% of the price.
+        if step >= 2 and base == 10 and len(box) <= 6:
             for tenth in range(10):
                 parts.append(_text(x0 + length * (tenth + 0.5) / 10, top + bar_height - 10, box,
                                    size=12 if len(box) > 4 else 14, bold=True))
@@ -392,6 +397,8 @@ def percent_bar_svg(whole: int, pct=None, part=None, sign=1, step: int = 1) -> s
     else:
         captions = [f"1% of {_money(whole)} = {_money(whole / 100)}",
                     f"How many of those make {_money(part)}? That's the percent."]
+    if note:
+        captions.insert(0, note)
     caption, bottom = _captions(captions, legend_y + (36 if not finding_percent else 0), width)
     return _svg(width, bottom + 2, parts + caption)
 
@@ -434,6 +441,22 @@ def _tile_items(term, leave=0, var="x"):
             + _text(x + w / 2, b - 9, label, size=16, display=True)))]
     inner = [item for sub in term["inner"] for item in _tile_items(sub, var=var)]
     inner_w = sum(w for w, _, _ in inner) + 3 * (len(inner) - 1)
+    if t == "grp" and term["m"] < 0:
+        # A negative group is one bag labeled with its multiplier, not a count of bags.
+        label = f"−{-term['m']} ×"
+        label_w = 12 + 9 * len(label)
+        w, h = inner_w + label_w + 10, TILE + 10
+
+        def negative_bag(x, b):
+            out = [f'<rect x="{x}" y="{b - h}" width="{w}" height="{h}" rx="9" fill="none" stroke="{PURPLE}" '
+                   f'stroke-width="2" />',
+                   _text(x + 6, b - 14, label, size=14, anchor="start", fill=PURPLE, bold=True)]
+            cx = x + label_w
+            for iw, _, draw in inner:
+                out.append(draw(cx, b - 5))
+                cx += iw + 3
+            return "".join(out)
+        return [(w, h, negative_bag)]
     if t == "grp":
         w, h = inner_w + 10, TILE + 10
 
@@ -615,6 +638,15 @@ def read_line_svg(m: str, b: int, ask: str) -> str:
     return _svg(width, y + 10, parts)
 
 
+def line_graph_svg(x1, y1, x2, y2) -> str:
+    """The question picture for reading a line off a graph: the line and two marked grid points, nothing else."""
+    width = 540
+    parts = _graph(x1, y1, x2, y2)
+    for x, y, other_x in ((x1, y1, x2), (x2, y2, x1)):
+        parts.append(_point(x, y, f"({x}, {y})", -1 if x < other_x else 1))
+    return _svg(width, _gy(-10) + 20, parts)
+
+
 def intercept_svg(m: str, px: int, py: int, step: int = 1) -> str:
     """Finding b: put a point into y = mx + b, solve on the scale, or walk back to the y-axis on the graph."""
     m = Fraction(m)
@@ -732,7 +764,8 @@ def build_svg(hint, step: int = 1) -> str:
     if kind == "venn":
         return factor_bins_svg(hint["a"], hint["b"], step, hint.get("goal"))
     if kind == "percent":
-        return percent_bar_svg(hint["whole"], hint.get("pct"), hint.get("part"), hint.get("sign", 1), step)
+        return percent_bar_svg(hint["whole"], hint.get("pct"), hint.get("part"), hint.get("sign", 1), step,
+                               hint.get("note"))
     if kind == "scale":
         return balance_svg(hint["L"], hint["R"], step)
     if kind == "slope":

@@ -8,7 +8,7 @@ PERCENT = "Enter the percent as a number (like 25)."
 PART_STORIES = (
     ("A jacket costs {price}. It is on sale for {pct}% off.",
      "discount", "How many dollars is the discount?", "What is the sale price?",
-     -1, (10, 15, 20, 25, 30, 40, 50, 75)),
+     -1, (10, 12.5, 15, 20, 25, 30, 35, 40, 50, 75)),
     ("Autumn buys a video game for {price}. Sales tax is {pct}%.",
      "sales tax", "How much is the sales tax?", "How much does she pay in total, with tax?",
      1, (5, 6, 8, 10)),
@@ -39,9 +39,28 @@ def money(amount) -> str:
     return f"${cents // 100}" if cents % 100 == 0 else f"${cents // 100}.{cents % 100:02d}"
 
 
+# Two-step problems: a sale, then tax on the sale price.
+SALE_ITEMS = ("a jacket", "a pair of sneakers", "a board game", "a scooter", "a backpack")
+
+# (story, percents) for a price that changed; old prices are multiples of 20 so the change stays whole.
+CHANGE_STORIES = (
+    ("A video game cost {old} last year. Now it costs {new}. By what percent did the price go up?", 1,
+     (10, 20, 25, 50, 75)),  # not 100: the bar's "100% = ..." label would give it away
+    ("A bike cost {old}. Now it is marked down to {new}. By what percent did the price go down?", -1,
+     (10, 20, 25, 40, 50)),
+    ("Autumn's allowance was {old} a month. Now it is {new} a month. By what percent did it go up?", 1,
+     (10, 20, 25, 50)),
+)
+
+
 def generate(quiz):
-    if random.random() < 0.3:
+    roll = random.random()
+    if roll < 0.15:
         find_percent(quiz)
+    elif roll < 0.35:
+        percent_change(quiz)
+    elif roll < 0.55:
+        sale_then_tax(quiz)
     else:
         find_part(quiz)
     quiz.clear_plot()
@@ -50,7 +69,9 @@ def generate(quiz):
 def find_part(quiz):
     setup, name, ask_part, ask_total, sign, percents = random.choice(PART_STORIES)
     price, pct = random.randint(12, 200), random.choice(percents)
-    part = Fraction(price * pct, 100)
+    if pct == 12.5 and price % 2:
+        price += 1  # 12.5% of an even price comes out in whole cents
+    part = Fraction(price) * Fraction(str(pct)) / 100
     intro = setup.format(price=money(price), pct=pct)
     quiz.question = f"{intro} {ask_part} {DOLLARS}"
     quiz.solution = part
@@ -69,3 +90,39 @@ def find_percent(quiz):
     quiz.question = f"{story.format(price=money(price), part=money(part))} {PERCENT}"
     quiz.solution = pct
     quiz.hint = {"kind": "percent", "whole": price, "part": part}
+
+
+def sale_then_tax(quiz):
+    """Two steps on one price: take the discount off, then add tax to what's left."""
+    while True:
+        price = random.randint(20, 150)
+        off, tax = random.choice((10, 20, 25, 30, 40)), random.choice((5, 6, 8, 10))
+        sale = Fraction(price * (100 - off), 100)
+        total = sale * (100 + tax) / 100
+        if (total * 100).denominator == 1:  # whole cents at every step
+            break
+    setup = (f"{random.choice(SALE_ITEMS).capitalize()} costs {money(price)}. It is on sale for {off}% off, "
+             f"and then {tax}% sales tax is added to the sale price.")
+    quiz.question = f"{setup} What is the sale price, before tax? {DOLLARS}"
+    quiz.solution = sale
+    quiz.hint = {"kind": "percent", "whole": price, "pct": off, "sign": -1}
+    quiz.follow_up_questions = [{
+        "question": f"{setup} The sale price is {money(sale)}. What is the total with tax? {DOLLARS}",
+        "solution": str(total),
+        # The second step's 100% is the sale price, not the original price.
+        "hint": {"kind": "percent", "whole": float(sale), "pct": tax, "sign": 1},
+    }]
+
+
+def percent_change(quiz):
+    """How much a price went up or down, as a percent of the old price."""
+    story, direction, percents = random.choice(CHANGE_STORIES)
+    old, pct = 20 * random.randint(1, 10), random.choice(percents)
+    change = old * pct // 100
+    new = old + direction * change
+    quiz.question = f"{story.format(old=money(old), new=money(new))} {PERCENT}"
+    quiz.solution = pct
+    later, earlier = (new, old) if direction > 0 else (old, new)
+    quiz.hint = {"kind": "percent", "whole": old, "part": change,
+                 "note": f"First the change: {money(later)} − {money(earlier)} = {money(change)}. "
+                         f"Compare it with the old price, {money(old)}."}

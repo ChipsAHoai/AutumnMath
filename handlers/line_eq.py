@@ -29,7 +29,7 @@ def line_text(m, b) -> str:
 
 
 def _slope():
-    if random.random() < 0.3:
+    if random.random() < 0.5:
         return random.choice(FRACTION_SLOPES)
     return Fraction(random.choice([n for n in range(-5, 6) if n != 0]))
 
@@ -57,14 +57,7 @@ def read_line(quiz):
 
 def two_points(quiz):
     """Find the slope from two points, then b by putting one point into y = mx + b."""
-    while True:
-        m, b = _slope(), random.randint(-6, 6)
-        # x a multiple of the slope's bottom number keeps every y whole; x = 0 would give b away.
-        xs = [x for x in range(-8, 9) if x and x % m.denominator == 0 and abs(m * x + b) <= 9]
-        if len(xs) >= 2:
-            break
-    x1, x2 = random.sample(xs, 2)
-    y1, y2 = int(m * x1 + b), int(m * x2 + b)
+    m, b, [(x1, y1), (x2, y2)] = _line_with_points(2)
     points = f"({x1}, {y1}) and ({x2}, {y2})"
     quiz.question = f"A line goes through {points}. What is its slope? {ANSWER_TIP}"
     quiz.solution = m if m.denominator > 1 else m.numerator
@@ -78,6 +71,50 @@ def two_points(quiz):
     }]
 
 
+def _line_with_points(count):
+    """A slope, a whole-number b, and `count` points on the line that land on grid crossings."""
+    while True:
+        m, b = _slope(), random.randint(-6, 6)
+        # x a multiple of the slope's bottom number keeps every y whole; x = 0 would give b away.
+        xs = [x for x in range(-8, 9) if x and x % m.denominator == 0 and abs(m * x + b) <= 9]
+        if len(xs) >= count:
+            return m, b, [(x, int(m * x + b)) for x in random.sample(xs, count)]
+
+
+def point_slope(quiz):
+    """Given the slope and one point, find b."""
+    m, b, [(x, y)] = _line_with_points(1)
+    quiz.question = f"A line has slope {signed(m)} and goes through ({x}, {y}). In y = mx + b, what is b? {ANSWER_TIP}"
+    quiz.solution = b
+    quiz.hint = {"kind": "intercept", "m": str(m), "px": x, "py": y}
+    quiz.after_correct = f"✅ So the line is {line_text(m, b)}"
+
+
+def from_graph(quiz):
+    """Read a line off the grid: the slope from two marked points, then b where it crosses the y-axis."""
+    from .visuals import line_graph_svg
+    m, b, [(x1, y1), (x2, y2)] = _line_with_points(2)
+    quiz.question = f"Look at the line on the graph. What is its slope? {ANSWER_TIP}"
+    quiz.question_svg = line_graph_svg(x1, y1, x2, y2)
+    quiz.solution = m if m.denominator > 1 else m.numerator
+    quiz.hint = {"kind": "slope", "x1": x1, "y1": y1, "x2": x2, "y2": y2}
+    quiz.follow_up_questions = [{
+        "question": f"The line on the graph has slope {signed(m)}. Where does it cross the y-axis? "
+                    f"In y = mx + b, what is b? {ANSWER_TIP}",
+        "solution": b,
+        "hint": {"kind": "intercept", "m": str(m), "px": x1, "py": y1},
+        "after": f"✅ So the line is {line_text(m, b)}",
+    }]
+
+
 def generate(quiz):
-    (read_line if random.random() < 0.35 else two_points)(quiz)
+    roll = random.random()
+    if roll < 0.15:
+        read_line(quiz)
+    elif roll < 0.5:
+        two_points(quiz)
+    elif roll < 0.75:
+        point_slope(quiz)
+    else:
+        from_graph(quiz)
     quiz.clear_plot()

@@ -10,7 +10,8 @@ def _term(n):
 
 
 def generate(quiz):
-    formats = ["a(x+b)=cx+d", "a(x-b)+c=d(x+e)", "(x+b)/a=c", "p/q x+b=c", "ax+b=c frac"]
+    formats = ["a(x+b)=cx+d", "a(x-b)+c=d(x+e)", "(x+b)/a=c", "p/q x+b=c", "ax+b=c frac",
+               "-a(x-b)=c", "(x+b)/a=(x+d)/c"]
     quiz.algebra_format = random.choice(formats)
 
     if quiz.algebra_format == "a(x+b)=cx+d":
@@ -69,6 +70,28 @@ def generate(quiz):
         quiz.c = num + quiz.b
         quiz.question = f"{quiz.a}x {_term(quiz.b)} = {quiz.c}"
         left, right = [X(quiz.a), K(quiz.b)], [K(quiz.c)]
+
+    elif quiz.algebra_format == "-a(x-b)=c":
+        # A minus outside the parentheses: divide by the negative number first.
+        quiz.a, quiz.b = random.randint(2, 6), random.randint(1, 9)
+        x_val = random.choice([n for n in range(-5, 13) if n != quiz.b])
+        quiz.c = -quiz.a * (x_val - quiz.b)
+        quiz.solution = x_val
+        quiz.question = f"-{quiz.a}(x - {quiz.b}) = {quiz.c}"
+        left, right = [G(-quiz.a, [X(1), K(-quiz.b)])], [K(quiz.c)]
+
+    elif quiz.algebra_format == "(x+b)/a=(x+d)/c":
+        # A fraction on each side: multiply both sides by a number both bottoms go into.
+        while True:
+            x_val, quiz.a = random.randint(-6, 12), random.randint(2, 6)
+            quiz.c = random.choice([n for n in range(2, 7) if n != quiz.a])
+            share = random.choice([-3, -2, -1, 1, 2, 3, 4, 5])  # what each side equals; 0 gives matching tops
+            quiz.b, quiz.d = quiz.a * share - x_val, quiz.c * share - x_val
+            if quiz.b and quiz.d:
+                break
+        quiz.solution = x_val
+        quiz.question = f"(x {_term(quiz.b)}) / {quiz.a} = (x {_term(quiz.d)}) / {quiz.c}"
+        left, right = [D(quiz.a, [X(1), K(quiz.b)])], [D(quiz.c, [X(1), K(quiz.d)])]
 
     # The balance-scale hint walks through the moves one at a time.
     quiz.hint = {"kind": "scale", "L": left, "R": right}

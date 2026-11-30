@@ -371,7 +371,8 @@ class MathQuizGame:
         self.allowed_ops = allowed_ops or ["+"]
         self.name = name
         self.multiplication_range = multiplication_range
-        # e.g. 3: every × problem uses 3, the other number from multiplication_range; [3, 4]: 3 or 4 each time
+        # e.g. 3: every × problem uses 3, the other number from multiplication_range; [3, 4]: 3 or 4 each time;
+        # {3: 1, 6: 3}: 3 or 6 each time, with 6 three times as often
         self.times_table = times_table
 
         self.current_index = 0
@@ -770,6 +771,7 @@ class MathQuizGame:
             "start_time": self.start_time,
             "answer_pending": self.answer_pending,
             "slope_points": self.slope_points,
+            "question_svg": self.question_svg,
             "follow_up_questions": list(self.follow_up_questions),
             "hint": self.hint,
             "hint_level": self.hint_level,
@@ -819,6 +821,8 @@ class MathQuizGame:
             self.question_svg = handlers.cm_ruler.build_centimeter_svg(int(self.solution * 10))
         elif self.symbol == "slope":
             handlers.slope.restore(self)
+        else:
+            self.question_svg = saved.get("question_svg")  # e.g. the graph in a line problem
         self.update_ui()
 
     def finish(self, question: str, score_line: str):
@@ -1233,8 +1237,9 @@ app.add_static_files('/learn', LEARN_DIR)
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
 #(15, "autumn", ["lcm", "gcf", "percent"])
 make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq"])
-# Molly practices the 3s and 4s: each problem picks one table, times 1 through 10, on either side.
-make_quiz_page(100, "molly", ["*"], times_table=[3,4], multiplication_range=(1, 10))
+# Molly practices the 3s, 4s, 5s and 6s: each problem picks one table, times 1 through 10, on either side.
+# The 6s are 60% of problems (9 of every 15); the 3s, 4s and 5s share the rest evenly.
+make_quiz_page(100, "molly", ["*"], times_table={3: 2, 4: 2, 5: 2, 6: 9}, multiplication_range=(1, 10))
 
 
 

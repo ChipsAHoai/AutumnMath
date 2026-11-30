@@ -1,4 +1,5 @@
 import copy
+from collections import Counter
 import json
 import math
 import os
@@ -592,22 +593,34 @@ class QuizProgressTests(unittest.TestCase):
         from fractions import Fraction
         import handlers.line_eq as line_eq
         import handlers.visuals as visuals
-        for _ in range(300):
-            quiz = SimpleNamespace(clear_plot=lambda: None)
+        kinds = set()
+        for _ in range(200):
+            quiz = SimpleNamespace(clear_plot=lambda: None, follow_up_questions=[], after_correct=None,
+                                   question_svg=None)
             line_eq.generate(quiz)
-            follow_up = quiz.follow_up_questions[0]
-            m, b = Fraction(quiz.solution), Fraction(follow_up['solution'])
-            points = [tuple(map(int, p)) for p in re.findall(r'\((-?\d+), (-?\d+)\)', quiz.question)]
-            for x, y in points:  # both points really are on y = mx + b
-                self.assertEqual(m * x + b, y, quiz.question)
-            if not points:
-                self.assertIn(line_eq.line_text(m, b), quiz.question)
-            for hint in (quiz.hint, follow_up['hint']):
+            pieces = [(quiz.question, quiz.solution, quiz.hint)] + [
+                (f['question'], f['solution'], f['hint']) for f in quiz.follow_up_questions]
+            finished = quiz.follow_up_questions[-1]['after'] if quiz.follow_up_questions else quiz.after_correct
+            # The finished equation is right: every point mentioned or drawn sits on it.
+            eq = re.search(r'y = [^ ]+(?: [+−] \d+)?', finished).group()
+            line = eq.replace('−', '-').replace('y = ', '')
+            slope_text, _, rest = line.partition('x')
+            slope = Fraction({'': '1', '-': '-1'}.get(slope_text, slope_text))
+            intercept = Fraction(rest.replace(' ', '') or '0')
+            text = quiz.question + (quiz.question_svg or '')
+            for x, y in re.findall(r'\((-?\d+), (-?\d+)\)', text):
+                self.assertEqual(slope * int(x) + intercept, int(y), quiz.question)
+            answers = [Fraction(str(s)) for _, s, _ in pieces]
+            self.assertIn(intercept, answers)
+            kinds.add(('graph' if quiz.question_svg else 'text', len(pieces)))
+            for _, solution, hint in pieces:
                 for step in range(1, visuals.hint_steps(hint) + 1):
                     svg = visuals.build_svg(hint, step)
                     xml.dom.minidom.parseString(svg)
                     if hint['kind'] == 'intercept':  # the b hint never says what b is
-                        self.assertNotIn(f'b = {line_eq.signed(b)}', re.findall(r'>([^<]+)</text>', svg))
+                        self.assertNotIn(f'b = {line_eq.signed(intercept)}', re.findall(r'>([^<]+)</text>', svg))
+        # Reading, two points, point and slope, and the graph all come up.
+        self.assertEqual(kinds, {('text', 2), ('text', 1), ('graph', 2)})
 
     def test_line_equation_follow_up_switches_hint_and_shows_the_equation(self):
         import handlers.line_eq as line_eq
@@ -626,6 +639,21 @@ class QuizProgressTests(unittest.TestCase):
         restored.input_text = str(restored.solution)
         restored.check_answer()
         self.assertEqual(restored.feedback, quiz.after_correct)
+
+    def test_weighted_times_tables(self):
+        import handlers.arithmetic as arithmetic
+        tables = {3: 2, 4: 2, 5: 2, 6: 9}
+        quiz = SimpleNamespace(clear_plot=lambda: None, multiplication_range=(1, 10), times_table=tables)
+        picks = Counter()
+        for _ in range(6000):
+            with patch.object(arithmetic.random, 'random', return_value=0.9):  # table always comes first
+                arithmetic.times(quiz)
+            picks[quiz.hint['a']] += 1
+            self.assertEqual(quiz.solution, quiz.hint['a'] * quiz.hint['b'])
+        self.assertEqual(set(picks), {3, 4, 5, 6})
+        self.assertAlmostEqual(picks[6] / 6000, 0.6, delta=0.03)
+        for table in (3, 4, 5):
+            self.assertAlmostEqual(picks[table] / 6000, 0.4 / 3, delta=0.03)
 
     def test_times_table_practice(self):
         quiz = MathQuizGame(total_problems=200, allowed_ops=['*'], name='test',
