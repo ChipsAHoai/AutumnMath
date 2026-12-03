@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from nicegui import ui, app
 from scratchpad import Scratchpad
 import notify
+import hsa_pages
 
 
 # ---------- KID-FRIENDLY HELPERS ----------
@@ -1269,6 +1270,7 @@ def root_page():
                 ui.link(title, f"/learn/{page}", new_tab=True).classes("am-chip text-lg")
 
 ui.page('/',dark=True)(root_page)
+hsa_pages.register(app)  # pages for the HSA Receipts iPhone app's Google sign-in
 # Two ways to start:
 #   python3 Autumn_Math_NiceGUI.py  -> NiceGUI's own server on port 8080 (what the server runs; nginx forwards to it)
 #   uvicorn Autumn_Math_NiceGUI:fastapi_app --host 0.0.0.0 --port 8000 --reload  -> for local development
