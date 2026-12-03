@@ -655,6 +655,49 @@ class QuizProgressTests(unittest.TestCase):
         for table in (3, 4, 5):
             self.assertAlmostEqual(picks[table] / 6000, 0.4 / 3, delta=0.03)
 
+    def test_proportions_have_whole_answers_and_safe_hints(self):
+        import re
+        import xml.dom.minidom
+        import handlers.proportion as proportion
+        import handlers.visuals as visuals
+        spots = set()
+        for _ in range(300):
+            quiz = SimpleNamespace(clear_plot=lambda: None)
+            proportion.generate(quiz)
+            a, b, c, d = [quiz.solution if v is None else v for v in quiz.hint['values']]
+            self.assertEqual(a * d, b * c, quiz.question)
+            spots.add(quiz.hint['missing'])
+            for step in (1, 2):
+                svg = visuals.build_svg(quiz.hint, step)
+                xml.dom.minidom.parseString(svg)
+                self.assertNotIn(f'x = {quiz.solution}', re.findall(r'>([^<]+)</text>', svg))
+        self.assertEqual(spots, {0, 1, 2, 3})  # x shows up in every spot
+
+    def test_unit_conversions_use_the_table(self):
+        import xml.dom.minidom
+        from fractions import Fraction
+        import handlers.units as units
+        import handlers.visuals as visuals
+        for _ in range(300):
+            quiz = SimpleNamespace(clear_plot=lambda: None)
+            units.generate(quiz)
+            hint = quiz.hint
+            fact = units.TABLES[hint['family']][hint['row']]
+            amount, per = Fraction(hint['amount']), Fraction(fact[4])
+            exact = amount * per if hint['from_big'] else amount / per
+            self.assertEqual(quiz.solution, units.nearest_tenth(exact) if hint['rounded'] else exact, quiz.question)
+            self.assertEqual(hint['rounded'], 'Round to the nearest tenth' in quiz.question)
+            self.assertIn(units.table_row(fact), quiz.question_svg)  # the row she needs is in the table
+            for step in (1, 2):
+                xml.dom.minidom.parseString(visuals.build_svg(hint, step))
+        # Decimal answers are typed like 2.5 and checked exactly.
+        quiz = self.quiz(ops=['unit'])
+        quiz.start()
+        quiz.solution = Fraction(5, 2)
+        quiz.input_text = '2.5'
+        quiz.check_answer()
+        self.assertTrue(quiz.answer_pending)
+
     def test_times_table_practice(self):
         quiz = MathQuizGame(total_problems=200, allowed_ops=['*'], name='test',
                             multiplication_range=(1, 10), times_table=3)

@@ -415,7 +415,7 @@ s4();
 <script>
 // Show every fraction like 5/6 as a stacked fraction, including ones the page writes later.
 (() => {
-  const FRAC = /(\d+)\/(\d+)/g;
+  const FRAC = /(\d+|x)\/(\d+|x)/g;
   const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "OPTION"]);
   function stack(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {

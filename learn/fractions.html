@@ -155,6 +155,9 @@ h1 .hl {
 }
 .frac > span:first-child { border-bottom: .09em solid currentColor; padding: 0 .12em .08em; }
 .frac > span:last-child { padding-top: .08em; }
+.convert { display: grid; gap: 4px; max-width: 360px; }
+.convert p { padding: 4px 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.convert p.on { background: var(--mark); color: var(--on-mark); font-weight: 700; }
 </style>
 
 </head>
@@ -248,12 +251,45 @@ h1 .hl {
     <div class="status" id="s4status" aria-live="polite"></div>
     <div class="row"><button id="s4new">New fraction</button></div>
   </section>
+
+  <!-- Step 5 -->
+  <section class="bench" aria-labelledby="s5">
+    <header>
+      <span class="eyebrow">Step 5</span>
+      <h2 id="s5">Find the missing number</h2>
+      <p class="say">When two fractions are equal, they are the same amount cut into different pieces. To find a missing number, multiply across the X: the two products match.</p>
+    </header>
+    <p class="eq" id="s5eq"></p>
+    <div class="bars" id="s5bars"></div>
+    <div class="steps" id="s5steps"></div>
+    <div class="row">
+      <button class="primary" id="s5next">Next step</button>
+      <button id="s5new">New problem</button>
+    </div>
+  </section>
+
+  <!-- Step 6 -->
+  <section class="bench" aria-labelledby="s6">
+    <header>
+      <span class="eyebrow">Step 6</span>
+      <h2 id="s6">Converting units is the same idea</h2>
+      <p class="say">A conversion table gives one pair of equal amounts, like 1 foot and 12 inches. Write it as a fraction, big unit over small unit, and set it equal to the problem's fraction. Then multiply across the X.</p>
+    </header>
+    <div class="convert" id="s6table"></div>
+    <p class="eq" id="s6eq"></p>
+    <div class="steps" id="s6steps"></div>
+    <div class="row">
+      <button class="primary" id="s6next">Next step</button>
+      <button id="s6new">New problem</button>
+    </div>
+  </section>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const lcm = (a, b) => (a / gcd(a, b)) * b;
 const simp = (n, d) => { const g = gcd(n, d) || 1; return [n / g, d / g]; };
 const show = (n, d) => (d === 1 ? `${n}` : `${n}/${d}`);
@@ -398,11 +434,96 @@ function s4Draw() {
 $("s4g").addEventListener("input", s4Draw);
 $("s4new").onclick = () => s4New();
 s4New([6, 8]);
+
+/* Step 5: a missing number in two equal fractions */
+let s5 = {};
+function s5New() {
+  let top, bottom, k1, k2, vals, miss;
+  do {
+    bottom = rnd(2, 9);
+    do { top = rnd(1, 2 * bottom - 1); } while (gcd(top, bottom) !== 1 || top === bottom);
+    k1 = rnd(1, 8);
+    do { k2 = rnd(1, 8); } while (k2 === k1);
+    vals = [top * k1, bottom * k1, top * k2, bottom * k2];
+    miss = rnd(0, 3);
+  } while (vals[3 - miss] < 2 || Math.max(...vals) > 48);
+  s5 = { vals, miss, top, bottom, step: 0 };
+  s5Draw();
+}
+function s5Draw() {
+  const { vals, miss, top, bottom, step } = s5;
+  const shown = vals.map((v, i) => (i === miss ? "x" : String(v)));
+  const known = miss < 2 ? [vals[2], vals[3]] : [vals[0], vals[1]];
+  const g = gcd(known[0], known[1]);
+  // a goes with d and b with c, across the X; x's partner is what it gets multiplied by.
+  const xTimes = vals[3 - miss];
+  const product = miss === 0 || miss === 3 ? vals[1] * vals[2] : vals[0] * vals[3];
+  $("s5eq").textContent = `${shown[0]}/${shown[1]} = ${shown[2]}/${shown[3]}`;
+  let bars = "";
+  if (step >= 1 && known[1] <= 30) bars += barRow(`${known[0]}/${known[1]}`, barsHTML(known[1], [[known[0], "A"]]));
+  if (step >= 4) {
+    const other = miss < 2 ? [vals[0], vals[1]] : [vals[2], vals[3]];
+    if (other[1] <= 30) bars += barRow(`${other[0]}/${other[1]}`, barsHTML(other[1], [[other[0], "B"]]));
+  }
+  $("s5bars").innerHTML = bars;
+  const lines = [];
+  if (step >= 1) lines.push(`<p><strong>Same amount.</strong> The complete fraction is ${known[0]}/${known[1]}${g > 1 ? `, which simplifies to ${known[0] / g}/${known[1] / g}` : ""}. The other one is the same amount.</p>`);
+  if (step >= 2) lines.push(`<p><strong>Multiply across the X.</strong> ${shown[0]} × ${shown[3]} = ${shown[1]} × ${shown[2]}</p>`);
+  if (step >= 3) lines.push(`<p><strong>Solve.</strong> ${product} = ${xTimes} × x, so x = ${product} ÷ ${xTimes} = <strong>${vals[miss]}</strong></p>`);
+  if (step >= 4) lines.push(`<p><strong>Check.</strong> ${vals[0]}/${vals[1]} = ${vals[2]}/${vals[3]}: both simplify to ${top}/${bottom}, and the bars are the same length.</p>`);
+  if (step === 0) lines.push(`<p>Press <strong>Next step</strong>.</p>`);
+  $("s5steps").innerHTML = lines.join("");
+  $("s5next").disabled = step >= 4;
+}
+$("s5next").onclick = () => { s5.step++; s5Draw(); };
+$("s5new").onclick = s5New;
+s5New();
+
+/* Step 6: unit conversion as equal fractions, big unit over small unit */
+const UNITS = [
+  { big: "foot", bigs: "feet", smalls: "inches", per: 12 },
+  { big: "yard", bigs: "yards", smalls: "feet", per: 3 },
+  { big: "pound", bigs: "pounds", smalls: "ounces", per: 16 },
+  { big: "gallon", bigs: "gallons", smalls: "quarts", per: 4 },
+  { big: "hour", bigs: "hours", smalls: "minutes", per: 60 },
+];
+let s6 = {};
+function s6New() {
+  const row = rnd(0, UNITS.length - 1);
+  const toSmall = Math.random() < 0.5;
+  // Going to the small unit uses a whole amount; going to the big unit can land on a half.
+  const bigAmount = toSmall ? rnd(2, 6) : pick([1.5, 2, 2.5, 3, 4, 5]);
+  s6 = { row, toSmall, bigAmount, smallAmount: bigAmount * UNITS[row].per, step: 0 };
+  s6Draw();
+}
+function s6Draw() {
+  const { row, toSmall, bigAmount, smallAmount, step } = s6;
+  const u = UNITS[row];
+  $("s6table").innerHTML = UNITS.map((f, i) =>
+    `<p class="${step >= 1 && i === row ? "on" : ""}">1 ${f.big} = ${f.per} ${f.smalls}</p>`).join("");
+  $("s6eq").textContent = toSmall ? `${bigAmount} ${u.bigs} = ? ${u.smalls}` : `${smallAmount} ${u.smalls} = ? ${u.bigs}`;
+  const pair = toSmall ? `${bigAmount}/x` : `x/${smallAmount}`;
+  const lines = [];
+  if (step >= 1) lines.push(`<p><strong>Find the row.</strong> 1 ${u.big} = ${u.per} ${u.smalls}.</p>`);
+  if (step >= 2) lines.push(`<p><strong>Equal fractions, ${u.bigs} over ${u.smalls}.</strong> 1/${u.per} = ${pair}</p>`);
+  if (step >= 3) lines.push(toSmall
+    ? `<p><strong>Multiply across the X.</strong> 1 × x = ${u.per} × ${bigAmount}, so x = <strong>${smallAmount}</strong> ${u.smalls}.</p>`
+    : `<p><strong>Multiply across the X.</strong> ${u.per} × x = 1 × ${smallAmount}, so x = ${smallAmount} ÷ ${u.per} = <strong>${bigAmount}</strong> ${u.bigs}.</p>`);
+  if (step >= 4) lines.push(toSmall
+    ? `<p><strong>Check.</strong> ${u.smalls[0].toUpperCase() + u.smalls.slice(1)} are smaller, so there should be more of them: ${smallAmount} is more than ${bigAmount}.</p>`
+    : `<p><strong>Check.</strong> ${u.bigs[0].toUpperCase() + u.bigs.slice(1)} are bigger, so there should be fewer of them: ${bigAmount} is less than ${smallAmount}.</p>`);
+  if (step === 0) lines.push(`<p>Press <strong>Next step</strong> to find the right row in the table.</p>`);
+  $("s6steps").innerHTML = lines.join("");
+  $("s6next").disabled = step >= 4;
+}
+$("s6next").onclick = () => { s6.step++; s6Draw(); };
+$("s6new").onclick = s6New;
+s6New();
 </script>
 <script>
 // Show every fraction like 5/6 as a stacked fraction, including ones the page writes later.
 (() => {
-  const FRAC = /(\d+)\/(\d+)/g;
+  const FRAC = /(\d+|x)\/(\d+|x)/g;
   const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "OPTION"]);
   function stack(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {

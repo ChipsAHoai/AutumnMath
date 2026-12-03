@@ -32,7 +32,7 @@ def _svg(width, height, parts):
     ])
 
 
-FRACTION = re.compile(r"(\d+)/(\d+)")
+FRACTION = re.compile(r"(\d+|x)/(\d+|x)")  # x too, for proportions like 5/x
 
 
 def _text(x, y, text, size=16, anchor="middle", fill=INK, bold=False, display=False, extra=""):
@@ -687,6 +687,96 @@ def intercept_svg(m: str, px: int, py: int, step: int = 1) -> str:
     return _svg(width, bottom + 2, parts + caption)
 
 
+# ---------- PROPORTIONS: MULTIPLY ACROSS THE X ----------
+def proportion_svg(values, missing, step: int = 1) -> str:
+    """Step 1: the two fractions with an X across them, and the two products that must match.
+    Step 2: those products on the balance scale, with the move that gets x alone."""
+    shown = ["x" if v is None else str(v) for v in values]
+    a, b, c, d = shown
+    # Across the X: a with d, b with c. The side with x keeps it; the other side multiplies out.
+    x_pair, number_pair = ((0, 3), (1, 2)) if missing in (0, 3) else ((1, 2), (0, 3))
+    if step >= 2:
+        product = values[number_pair[0]] * values[number_pair[1]]
+        times = values[3 - missing]
+        from .balance import K, X
+        return balance_svg([K(product)], [X(times)], 1)
+    width, left_x, right_x, top_y, bar_y, bottom_y = 540, 190, 350, 74, 96, 138
+    parts = [_text(width / 2, 34, "Equal fractions: multiply across the X.", size=18, display=True, fill=MUTED)]
+    # The X, drawn first so the numbers sit on top of it.
+    parts.append(f'<path d="M{left_x + 22} {top_y - 12} L{right_x - 22} {bottom_y - 8}" stroke="{ORANGE}" stroke-width="3" '
+                 f'stroke-dasharray="6 5" />')
+    parts.append(f'<path d="M{left_x + 22} {bottom_y - 8} L{right_x - 22} {top_y - 12}" stroke="{PURPLE}" stroke-width="3" '
+                 f'stroke-dasharray="6 5" />')
+    for cx, top, bottom in ((left_x, a, b), (right_x, c, d)):
+        parts.append(_text(cx, top_y, top, size=34, display=True))
+        parts.append(f'<path d="M{cx - 30} {bar_y} H{cx + 30}" stroke="{INK}" stroke-width="3" stroke-linecap="round" />')
+        parts.append(_text(cx, bottom_y, bottom, size=34, display=True))
+    # The X crosses right here, so the = sits on a patch of background to stay readable.
+    parts.append(f'<rect x="{width / 2 - 16}" y="{bar_y - 16}" width="32" height="30" rx="8" fill="{PAPER}" />')
+    parts.append(_text(width / 2, bar_y + 10, "=", size=34, display=True, fill=MUTED))
+    orange = f"{a} × {d}"
+    purple = f"{b} × {c}"
+    parts.append(_text(width / 2 - 18, 192, orange, size=24, anchor="end", display=True, fill=ORANGE))
+    parts.append(_text(width / 2, 192, "=", size=24, display=True, fill=MUTED))
+    parts.append(_text(width / 2 + 18, 192, purple, size=24, anchor="start", display=True, fill=PURPLE))
+    lines = ["When two fractions are equal, the products across the X are equal too."]
+    known = [values[i] for i in range(4) if i // 2 != missing // 2]  # the fraction without x
+    g = gcd(known[0], known[1])
+    if g > 1:
+        lines.append(f"Tip: {known[0]}/{known[1]} simplifies to {known[0] // g}/{known[1] // g}, which can make it quicker.")
+    caption, bottom = _captions(lines, 232, width)
+    return _svg(width, bottom + 2, parts + caption)
+
+
+# ---------- UNIT CONVERSIONS: THE TABLE, WHICH WAY, THEN THE MATH ----------
+def _unit_table(family: str, x0: float, y0: float, highlight=None):
+    """The conversion table's rows for one kind of measurement, drawn at (x0, y0); returns (parts, height)."""
+    from .units import TABLES, table_row
+    rows, row_h, width = TABLES[family], 34, 392
+    parts = [_text(x0 + 10, y0 + 24, f"Conversion table: {family}", size=18, anchor="start", display=True)]
+    y = y0 + 42
+    for i, fact in enumerate(rows):
+        if i == highlight:
+            parts.append(f'<rect x="{x0}" y="{y}" width="{width}" height="{row_h - 4}" rx="8" fill="{MARK}" fill-opacity="0.45" />')
+        parts.append(_text(x0 + 14, y + 21, table_row(fact), size=16, anchor="start", bold=i == highlight))
+        y += row_h
+    if any(not fact[5] for fact in rows):
+        parts.append(_text(x0 + 14, y + 16, "≈ means about: close enough for these problems.", size=13, anchor="start", fill=MUTED))
+        y += 26
+    return parts, y - y0
+
+
+def unit_table_svg(family: str) -> str:
+    """The question's picture: the table she picks the right row from."""
+    parts, height = _unit_table(family, 14, 6)
+    return _svg(420, height + 14, parts)
+
+
+def unit_hint_svg(hint, step: int = 1) -> str:
+    """Step 1: the right row, and whether there will be more or fewer. Step 2: the multiplication or division."""
+    from .units import TABLES, number
+    big, bigs, small, smalls, per, _ = TABLES[hint["family"]][hint["row"]]
+    amount = Fraction(hint["amount"])
+    per_text = number(per)
+    width = 540
+    parts, height = _unit_table(hint["family"], 74, 6, highlight=hint["row"])
+    if step == 1:
+        lines = [f"Use the highlighted row: 1 {big} is {per_text} {smalls}."]
+        a = lambda unit: ("an " if unit[0] in "aeiou" or unit == "hour" else "a ") + unit
+        lines.append(f"{a(small).capitalize()} is smaller than {a(big)}, so there will be MORE {smalls} than {bigs}: multiply."
+                     if hint["from_big"] else
+                     f"{a(big).capitalize()} is bigger than {a(small)}, so there will be FEWER {bigs} than {smalls}: divide.")
+    else:
+        lines = [f"{number(amount)} {'×' if hint['from_big'] else '÷'} {per_text} = ?"]
+        if hint["rounded"]:
+            lines.append("Then round to the nearest tenth: look at the hundredths digit.")
+        if Fraction(per).denominator == 1 and amount.denominator == 1:
+            # The same thing as a proportion problem: big over small on both sides.
+            pair = f"{number(amount)}/x" if hint["from_big"] else f"x/{number(amount)}"
+            lines.append(f"Or as equal fractions, {bigs} over {smalls}: 1/{per_text} = {pair}")
+    caption, bottom = _captions(lines, height + 34, width, size=16)
+    return _svg(width, bottom + 4, parts + caption)
+
 # ---------- FRACTIONS: BARS CUT INTO PIECES ----------
 def _frac_label(n, d):
     return str(n) if d == 1 else f"{n}/{d}"
@@ -750,7 +840,7 @@ def hint_steps(hint) -> int:
         return max(1, len(balance.solve(hint["L"], hint["R"])) - 1)
     if kind == "fraction":
         return 2 if hint["d1"] != hint["d2"] else 1
-    return {"venn": 3, "percent": 2, "slope": 2, "intercept": 3}.get(kind, 1)
+    return {"venn": 3, "percent": 2, "slope": 2, "intercept": 3, "proportion": 2, "unit": 2}.get(kind, 1)
 
 
 def build_svg(hint, step: int = 1) -> str:
@@ -776,4 +866,8 @@ def build_svg(hint, step: int = 1) -> str:
         return read_line_svg(hint["m"], hint["b"], hint["ask"])
     if kind == "intercept":
         return intercept_svg(hint["m"], hint["px"], hint["py"], step)
+    if kind == "proportion":
+        return proportion_svg(hint["values"], hint["missing"], step)
+    if kind == "unit":
+        return unit_hint_svg(hint, step)
     return ""

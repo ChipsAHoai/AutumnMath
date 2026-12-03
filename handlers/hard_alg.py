@@ -12,7 +12,8 @@ def _term(n):
 def generate(quiz):
     formats = ["a(x+b)=cx+d", "a(x-b)+c=d(x+e)", "(x+b)/a=c", "p/q x+b=c", "ax+b=c frac",
                "-a(x-b)=c", "(x+b)/a=(x+d)/c"]
-    quiz.algebra_format = random.choice(formats)
+    # The last two (a minus outside parentheses, a fraction on each side) come up twice as often.
+    quiz.algebra_format = random.choices(formats, weights=[1, 1, 1, 1, 1, 2, 2])[0]
 
     if quiz.algebra_format == "a(x+b)=cx+d":
         # a(x + b) = cx + d  ->  distribute, then collect x on one side

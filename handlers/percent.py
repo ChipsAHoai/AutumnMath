@@ -54,12 +54,13 @@ CHANGE_STORIES = (
 
 
 def generate(quiz):
+    # Weighted toward the two-step and percent-change problems.
     roll = random.random()
     if roll < 0.15:
         find_percent(quiz)
-    elif roll < 0.35:
+    elif roll < 0.40:
         percent_change(quiz)
-    elif roll < 0.55:
+    elif roll < 0.70:
         sale_then_tax(quiz)
     else:
         find_part(quiz)

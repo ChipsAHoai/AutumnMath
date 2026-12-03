@@ -108,12 +108,13 @@ def from_graph(quiz):
 
 
 def generate(quiz):
+    # Weighted toward point-and-slope and graph problems; reading an equation is the warm-up.
     roll = random.random()
-    if roll < 0.15:
+    if roll < 0.1:
         read_line(quiz)
-    elif roll < 0.5:
+    elif roll < 0.4:
         two_points(quiz)
-    elif roll < 0.75:
+    elif roll < 0.7:
         point_slope(quiz)
     else:
         from_graph(quiz)
