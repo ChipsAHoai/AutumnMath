@@ -105,10 +105,10 @@ a.am-linkbtn {
 .am-scratch-full section[aria-label="Scratchpad"] {
   max-width: none !important; flex: 1; min-height: 0; display: flex; flex-direction: column;
 }
-.am-scratch-full .sp-tip { display: none; }
-/* Keep the 4:3 shape (strokes are stored as fractions of the size) and grow as big as fits. */
-.am-scratch-full .sp-canvas-box { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
-.am-scratch-full .sp-canvas-box canvas { width: min(100cqw, 133.33cqh) !important; }
+.am-scratch-full .sp-tip, .am-scratch-full .sp-title { display: none; }
+/* Fill all the room left. Notes keep their size (see resize() in scratchpad.js); the extra is more paper. */
+.am-scratch-full .sp-canvas-box { flex: 1; min-height: 0; position: relative; }
+.am-scratch-full .sp-canvas-box canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
 .am-scratch-answer {
   min-width: 7em; min-height: 1.6em; line-height: 1.6em; padding: 4px 12px; border-radius: 10px; border: 1.5px solid var(--am-line);
   background: var(--am-surface); font-family: ui-monospace, monospace;
@@ -1240,8 +1240,8 @@ app.add_static_files('/learn', LEARN_DIR)
 #(15, "autumn", ["lcm", "gcf", "percent"])
 make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit"])
 # Molly practices the 3s, 4s, 5s and 6s: each problem picks one table, times 1 through 10, on either side.
-# The 6s are 60% of problems (9 of every 15); the 3s, 4s and 5s share the rest evenly.
-make_quiz_page(100, "molly", ["*"], times_table={3: 2, 4: 2, 5: 2, 6: 9}, multiplication_range=(1, 10))
+# The 7s are 60% of problems (15 of every 25); the 2s through 6s share the rest evenly, 8% each.
+make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 15}, multiplication_range=(1, 10))
 
 
 

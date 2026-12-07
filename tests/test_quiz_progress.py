@@ -642,7 +642,7 @@ class QuizProgressTests(unittest.TestCase):
 
     def test_weighted_times_tables(self):
         import handlers.arithmetic as arithmetic
-        tables = {3: 2, 4: 2, 5: 2, 6: 9}
+        tables = {2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 15}
         quiz = SimpleNamespace(clear_plot=lambda: None, multiplication_range=(1, 10), times_table=tables)
         picks = Counter()
         for _ in range(6000):
@@ -650,10 +650,10 @@ class QuizProgressTests(unittest.TestCase):
                 arithmetic.times(quiz)
             picks[quiz.hint['a']] += 1
             self.assertEqual(quiz.solution, quiz.hint['a'] * quiz.hint['b'])
-        self.assertEqual(set(picks), {3, 4, 5, 6})
-        self.assertAlmostEqual(picks[6] / 6000, 0.6, delta=0.03)
-        for table in (3, 4, 5):
-            self.assertAlmostEqual(picks[table] / 6000, 0.4 / 3, delta=0.03)
+        self.assertEqual(set(picks), {2, 3, 4, 5, 6, 7})
+        self.assertAlmostEqual(picks[7] / 6000, 0.6, delta=0.03)
+        for table in (2, 3, 4, 5, 6):
+            self.assertAlmostEqual(picks[table] / 6000, 0.08, delta=0.02)
 
     def test_proportions_have_whole_answers_and_safe_hints(self):
         import re

@@ -26,7 +26,7 @@ const canvas = {
     assert(listeners.get(type) === handler, 'Remove the registered handler');
     listeners.delete(type);
   },
-  clientWidth: 400, clientHeight: 300, clientLeft: 1, clientTop: 1,
+  clientWidth: 400, clientHeight: 300, clientLeft: 1, clientTop: 1, style: {},
   getContext: () => ctx,
   getBoundingClientRect: () => ({left: 0, top: 0}),
   setPointerCapture: id => captured.add(id),
@@ -59,6 +59,17 @@ canvas.clientWidth = 200;
 canvas.clientHeight = 150;
 pad.resize();
 assert(pad.strokes[0][0][0] === 0.25, 'Resize preserves normalized notes');
+assert(pad.strokes[0][0][1] === 75 / 400, 'Heights are measured in page widths too');
+// The big scratchpad: a tall phone canvas keeps the page as wide as the screen and adds paper below;
+// a wide iPad canvas fits the page to the height and adds paper on the right. Notes never stretch.
+canvas.clientWidth = 360; canvas.clientHeight = 500;
+pad.resize();
+assert(pad.page === 360 && canvas.style.backgroundSize === '22.5px 22.5px', 'Tall canvas: page fills the width');
+canvas.clientWidth = 1200; canvas.clientHeight = 600;
+pad.resize();
+assert(pad.page === 800, 'Wide canvas: page fits the height');
+canvas.clientWidth = 200; canvas.clientHeight = 150;
+pad.resize();
 pad.color = '#dc2626';
 pad.startStroke(event('pointerdown', 4));
 pad.endStroke(event('pointerup', 4));

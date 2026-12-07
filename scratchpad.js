@@ -18,7 +18,7 @@ export default {
              style="width:100%; max-width:900px; min-width:0;
                     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none">
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:8px">
-        <h2 style="font-size:20px; font-weight:600; margin:0; flex:1">Scratchpad</h2>
+        <h2 class="sp-title" style="font-size:20px; font-weight:600; margin:0; flex:1">Scratchpad</h2>
         <div role="radiogroup" aria-label="Pen color" style="display:flex; gap:6px">
           <button v-for="ink in inks" :key="ink.color" type="button" role="radio"
                   :aria-checked="ink.color === color" :aria-label="ink.name" :title="ink.name"
@@ -33,7 +33,7 @@ export default {
       <p class="sp-tip" style="font-size:14px; margin:0 0 8px">Draw with your finger, stylus, or mouse. Notes stay until cleared or the page reloads.</p>
       <div class="sp-canvas-box">
       <!-- Graph paper is the canvas background, so Undo and Clear never touch it.
-           16 x 12 squares keep it lined up with the notes when the canvas resizes. -->
+           resize() sizes the squares to 1/16 of the page so they stay lined up with the notes. -->
       <canvas ref="canvas" aria-label="Drawing area for handwritten working"
               draggable="false"
               @pointerdown="startStroke" @pointermove="moveStroke"
@@ -76,6 +76,11 @@ export default {
       this.width = canvas.clientWidth;
       this.height = canvas.clientHeight;
       if (!this.width || !this.height) return;
+      // Notes live on a 4:3 page that fits inside the canvas, anchored top-left. A bigger canvas of any
+      // shape (the big scratchpad on a phone or iPad) keeps them the same size and just adds paper.
+      this.page = Math.min(this.width, this.height * 4 / 3);
+      const square = this.page / 16;
+      canvas.style.backgroundSize = `${square}px ${square}px`;
       const scale = window.devicePixelRatio || 1;
       canvas.width = Math.round(this.width * scale);
       canvas.height = Math.round(this.height * scale);
@@ -88,9 +93,9 @@ export default {
     point(event) {
       const canvas = this.$refs.canvas;
       const rect = canvas.getBoundingClientRect();
-      // Store normalized coordinates so rotating/resizing keeps the notes.
-      return [(event.clientX - rect.left - canvas.clientLeft) / this.width,
-              (event.clientY - rect.top - canvas.clientTop) / this.height];
+      // Store coordinates as fractions of the page width so rotating/resizing keeps the notes.
+      return [(event.clientX - rect.left - canvas.clientLeft) / this.page,
+              (event.clientY - rect.top - canvas.clientTop) / this.page];
     },
     ink(color) {
       this.context.strokeStyle = color;
@@ -99,13 +104,13 @@ export default {
     segment(from, to) {
       const ctx = this.context;
       ctx.beginPath();
-      ctx.moveTo(from[0] * this.width, from[1] * this.height);
-      ctx.lineTo(to[0] * this.width, to[1] * this.height);
+      ctx.moveTo(from[0] * this.page, from[1] * this.page);
+      ctx.lineTo(to[0] * this.page, to[1] * this.page);
       ctx.stroke();
     },
     dot(point) {
       this.context.beginPath();
-      this.context.arc(point[0] * this.width, point[1] * this.height, 1.5, 0, Math.PI * 2);
+      this.context.arc(point[0] * this.page, point[1] * this.page, 1.5, 0, Math.PI * 2);
       this.context.fill();
     },
     startStroke(event) {
