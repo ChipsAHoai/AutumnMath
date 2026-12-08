@@ -777,6 +777,91 @@ def unit_hint_svg(hint, step: int = 1) -> str:
     caption, bottom = _captions(lines, height + 34, width, size=16)
     return _svg(width, bottom + 4, parts + caption)
 
+# ---------- CHAIN CONVERSIONS: FRACTIONS EQUAL TO 1, UNITS CANCEL ----------
+CHAIN_COLORS = (ORANGE, PURPLE, PRIME_COLORS[2], PRIME_COLORS[3])  # one color per unit, biggest first
+
+
+def _display_width(text, size):
+    """About how wide Baloo 2 draws text: enough to place a unit after its number and cross it out."""
+    narrow, wide = set(",. "), set("mw")
+    thin = set("iljtfr")
+    return size * sum(0.26 if c in narrow else 0.62 if c.isdigit() else 0.36 if c in thin else 0.86 if c in wide
+                      else 0.56 for c in text)
+
+
+def chain_facts_svg(index: int) -> str:
+    """The question's picture: the three facts in the chain, biggest unit first."""
+    from .chain import CHAINS, fact_text
+    family, units, pers = CHAINS[index]
+    parts = [_text(24, 30, f"Conversion facts: {family}", size=18, anchor="start", display=True)]
+    y = 62
+    for i in range(3):
+        parts.append(_text(24, y, fact_text(units[i], units[i + 1], pers[i]), size=16, anchor="start"))
+        y += 30
+    return _svg(440, y - 8, parts)
+
+
+def chain_hint_svg(hint, step: int = 1) -> str:
+    """Step 1: the chain set up, each fact a fraction turned so its unit cancels. Step 2: the units crossed out."""
+    from .chain import CHAINS, steps, amount_text, unit_name
+    from .units import number
+    _, units, pers = CHAINS[hint["chain"]]
+    amount, down = Fraction(hint["amount"]), hint["down"]
+    color = {unit[0]: CHAIN_COLORS[i] for i, unit in enumerate(units)}
+    goal = units[3] if down else units[0]
+    size = 20
+    gap = size * 0.4
+    measure = lambda num, unit: _display_width(num, size) + gap + _display_width(unit, size)
+
+    def label(n, unit):
+        return number(n) if unit is None else unit[2] if unit[2] != unit[1] else unit_name(unit, n)
+
+    def pair(cx, y, n, unit, shown=None):
+        """'24 hours' centered at cx: the number in ink, the unit in its color, crossed out once it cancels."""
+        num, name = shown or amount_text(n), label(n, unit)
+        wn, wu = _display_width(num, size), _display_width(name, size)
+        x = cx - (wn + gap + wu) / 2
+        out = [_text(x, y, num, size=size, anchor="start", display=True),
+               _text(x + wn + gap, y, name, size=size, anchor="start", fill=color[unit[0]], display=True)]
+        if step >= 2 and unit[0] != goal[0]:
+            sy = y - size * 0.32
+            out.append(f'<line x1="{x + wn + gap - 3:.1f}" y1="{sy + 6:.1f}" x2="{x + wn + gap + wu + 3:.1f}" '
+                       f'y2="{sy - 6:.1f}" stroke="{CROSS_COLOR}" stroke-width="3" stroke-linecap="round" />')
+        return out
+
+    fracs = steps(hint["chain"], down)
+    start = units[0] if down else units[3]
+    first_w = measure(amount_text(amount), label(amount, start))
+    widths = [max(measure(number(t), label(t, tu)), measure(number(b), label(b, bu))) + 22 for t, tu, b, bu in fracs]
+    width = max(560, round(28 + first_w + sum(36 + w for w in widths) + 28))
+    bar_y = 74
+    parts = pair(28 + first_w / 2, bar_y + 7, amount, start)
+    x = 28 + first_w
+    for (t, tu, b, bu), w in zip(fracs, widths):
+        parts.append(_text(x + 18, bar_y + 7, "×", size=size, display=True))
+        cx = x + 36 + w / 2
+        parts += pair(cx, bar_y - 10, t, tu, number(t))
+        parts.append(f'<line x1="{cx - w / 2 + 4:.1f}" y1="{bar_y}" x2="{cx + w / 2 - 4:.1f}" y2="{bar_y}" '
+                     f'stroke="{INK}" stroke-width="2.5" stroke-linecap="round" />')
+        parts += pair(cx, bar_y + 26, b, bu, number(b))
+        x += 36 + w
+    numbers = [number(pers[i]) for i in (range(3) if down else reversed(range(3)))]
+    if step == 1:
+        lines = ["Each fraction is one fact, so its top and bottom are equal: it's worth 1.",
+                 "Multiplying by 1 changes the units, not the amount.",
+                 "The unit to get rid of goes on the bottom. Same color = same unit."]
+    else:
+        lines = ["A unit on top cancels the same unit on the bottom, like x/x = 1.", f"Only {goal[1]} are left.",
+                 f"{amount_text(amount)} {' '.join(('× ' if down else '÷ ') + n for n in numbers)} = ? {goal[1]}"]
+        if 1000 in pers:
+            lines.append("Each × 1000 moves the decimal point 3 places right." if down
+                         else "Each ÷ 1000 moves the decimal point 3 places left.")
+        elif any(Fraction(per).denominator > 1 for per in pers):
+            lines.append("Tip: multiply the whole numbers first, then the decimal.")
+    caption, bottom = _captions(lines, bar_y + 72, width, size=15, chars=max(76, width // 7))
+    return _svg(width, bottom + 2, parts + caption)
+
+
 # ---------- FRACTIONS: BARS CUT INTO PIECES ----------
 def _frac_label(n, d):
     return str(n) if d == 1 else f"{n}/{d}"
@@ -840,7 +925,7 @@ def hint_steps(hint) -> int:
         return max(1, len(balance.solve(hint["L"], hint["R"])) - 1)
     if kind == "fraction":
         return 2 if hint["d1"] != hint["d2"] else 1
-    return {"venn": 3, "percent": 2, "slope": 2, "intercept": 3, "proportion": 2, "unit": 2}.get(kind, 1)
+    return {"venn": 3, "percent": 2, "slope": 2, "intercept": 3, "proportion": 2, "unit": 2, "chain": 2}.get(kind, 1)
 
 
 def build_svg(hint, step: int = 1) -> str:
@@ -870,4 +955,6 @@ def build_svg(hint, step: int = 1) -> str:
         return proportion_svg(hint["values"], hint["missing"], step)
     if kind == "unit":
         return unit_hint_svg(hint, step)
+    if kind == "chain":
+        return chain_hint_svg(hint, step)
     return ""

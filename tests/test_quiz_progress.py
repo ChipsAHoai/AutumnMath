@@ -698,6 +698,44 @@ class QuizProgressTests(unittest.TestCase):
         quiz.check_answer()
         self.assertTrue(quiz.answer_pending)
 
+    def test_chain_conversions_use_three_facts_and_hints_hide_the_answer(self):
+        import xml.dom.minidom
+        from fractions import Fraction
+        import handlers.chain as chain
+        import handlers.visuals as visuals
+        seen = set()
+        for _ in range(1500):
+            quiz = SimpleNamespace(clear_plot=lambda: None)
+            chain.generate(quiz)
+            hint = quiz.hint
+            _, units, pers = chain.CHAINS[hint['chain']]
+            seen.add((hint['chain'], hint['down']))
+            amount, product = Fraction(hint['amount']), pers[0] * pers[1] * pers[2]
+            self.assertEqual(quiz.solution, amount * product if hint['down'] else amount / product, quiz.question)
+            self.assertGreaterEqual(quiz.solution, Fraction(1, 1000))
+            self.assertLessEqual(len(chain.number(quiz.solution).partition('.')[2]), 3, quiz.question)
+            for i in range(3):  # every fact she needs is in the question's picture
+                self.assertIn(chain.fact_text(units[i], units[i + 1], pers[i]), quiz.question_svg)
+            answer = chain.amount_text(quiz.solution)
+            # The answer may only show up as a number that's already in the problem (2 in "1 pint = 2 cups").
+            given = {chain.amount_text(amount), '1', *(chain.number(p) for p in pers)}
+            for step in (1, 2):
+                svg = visuals.build_svg(hint, step)
+                xml.dom.minidom.parseString(svg)
+                if answer not in given:
+                    self.assertNotIn(f'>{answer}<', svg)
+                self.assertNotIn(f'= {answer}', svg)
+        # Every chain comes up going down; every chain without decimals also comes up going up.
+        self.assertEqual(seen, {(i, d) for i, c in enumerate(chain.CHAINS) for d in (True, False)
+                                if d or all(Fraction(p).denominator == 1 for p in c[2])})
+        # Answers can be typed with commas, the way the question writes big numbers.
+        quiz = self.quiz(ops=['chain'])
+        quiz.start()
+        quiz.solution = 172800
+        quiz.input_text = '172,800'
+        quiz.check_answer()
+        self.assertTrue(quiz.answer_pending)
+
     def test_times_table_practice(self):
         quiz = MathQuizGame(total_problems=200, allowed_ops=['*'], name='test',
                             multiplication_range=(1, 10), times_table=3)

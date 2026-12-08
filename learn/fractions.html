@@ -158,6 +158,13 @@ h1 .hl {
 .convert { display: grid; gap: 4px; max-width: 360px; }
 .convert p { padding: 4px 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .convert p.on { background: var(--mark); color: var(--on-mark); font-weight: 700; }
+/* Step 7: chain conversions. Each unit has its own color; a cancelled unit is crossed out in red. */
+.ideas { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; max-width: 62ch; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; font: 800 1.35rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.chain .frac { font-size: .9em; }
+.chain .frac > span { padding-inline: .3em; }
+.u0 { color: var(--a); } .u1 { color: var(--b); } .u2 { color: var(--cool); } .u3 { color: var(--good); }
+.gone { text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: .12em; }
 </style>
 
 </head>
@@ -281,6 +288,28 @@ h1 .hl {
     <div class="row">
       <button class="primary" id="s6next">Next step</button>
       <button id="s6new">New problem</button>
+    </div>
+  </section>
+
+  <!-- Step 7 -->
+  <section class="bench" aria-labelledby="s7">
+    <header>
+      <span class="eyebrow">Step 7</span>
+      <h2 id="s7">Chain conversions: cancel units like x</h2>
+      <p class="say">Some conversions take more than one fact, like days to seconds. Line the facts up in a chain and let the units cancel.</p>
+    </header>
+    <ol class="ideas">
+      <li><strong>Units act like variables.</strong> 8 ng really means 8 × ng. A unit on the top and the same unit on the bottom cancel, just like x/x = 1.</li>
+      <li><strong>A conversion fact is a fraction equal to 1.</strong> 1 µg = 1000 ng, so the fraction with 1 µg on top and 1000 ng on the bottom is the same amount over the same amount. Multiplying by 1 doesn't change the amount, only the units it's written in.</li>
+      <li><strong>You can flip the fraction.</strong> 1000 ng over 1 µg also equals 1. Pick the way that puts the unit you want to get rid of on the bottom, so it cancels.</li>
+      <li><strong>Chain them together.</strong> Multiply several facts in a row and cancel as you go, until only the unit you want is left.</li>
+    </ol>
+    <div class="convert" id="s7facts"></div>
+    <div class="chain" id="s7chain" aria-live="polite"></div>
+    <div class="steps" id="s7steps"></div>
+    <div class="row">
+      <button class="primary" id="s7next">Next step</button>
+      <button id="s7new">New problem</button>
     </div>
   </section>
 </div>
@@ -519,6 +548,53 @@ function s6Draw() {
 $("s6next").onclick = () => { s6.step++; s6Draw(); };
 $("s6new").onclick = s6New;
 s6New();
+
+/* Step 7: chain conversions. Units from biggest to smallest, with how many of the next one fit in each. */
+const CHAINS = [
+  { units: [["day", "days"], ["hour", "hours"], ["minute", "minutes"], ["second", "seconds"]], per: [24, 60, 60] },
+  { units: [["week", "weeks"], ["day", "days"], ["hour", "hours"], ["minute", "minutes"]], per: [7, 24, 60] },
+  { units: [["gallon", "gallons"], ["quart", "quarts"], ["pint", "pints"], ["cup", "cups"]], per: [4, 2, 2] },
+  { units: [["km", "km"], ["m", "m"], ["cm", "cm"], ["mm", "mm"]], per: [1000, 100, 10] },
+  { units: [["g", "g"], ["mg", "mg"], ["µg", "µg"], ["ng", "ng"]], per: [1000, 1000, 1000] },
+];
+const big = (n) => n.toLocaleString("en-US");
+let s7 = {};
+function s7New(preset) {
+  const c = preset ? preset.c : rnd(0, CHAINS.length - 1);
+  const down = preset ? preset.down : Math.random() < 0.5;
+  const product = CHAINS[c].per.reduce((a, b) => a * b, 1);
+  const answer = rnd(2, c === 1 ? 4 : 9);
+  s7 = { c, down, amount: down ? answer : answer * product, answer: down ? answer * product : answer, step: 0 };
+  s7Draw();
+}
+function s7Draw() {
+  const { c, down, amount, answer, step } = s7;
+  const { units, per } = CHAINS[c];
+  const name = (i, n) => units[i][n === 1 ? 0 : 1];
+  // Each link of the chain: [top number, top unit, bottom number, bottom unit], turned so the old unit is on the bottom.
+  const links = [0, 1, 2].map((i) => (down ? [per[i], i + 1, 1, i] : [1, 2 - i, per[2 - i], 3 - i]));
+  const start = down ? 0 : 3, goal = down ? 3 : 0;
+  const u = (i, n) => `<span class="u${i}${step >= 3 && i !== goal ? " gone" : ""}">${name(i, n)}</span>`;
+  $("s7facts").innerHTML = [0, 1, 2].map((i) =>
+    `<p class="${step === 1 ? "on" : ""}">1 ${name(i, 1)} = ${big(per[i])} ${name(i + 1, per[i])}</p>`).join("");
+  $("s7chain").innerHTML = `<span>${big(amount)} ${u(start, amount)}</span>` + (step >= 2
+    ? links.map(([t, tu, b, bu]) =>
+        `<span>×</span><span class="frac"><span>${big(t)} ${u(tu, t)}</span><span>${big(b)} ${u(bu, b)}</span></span>`).join("")
+    : "") + `<span>= ?</span>` + `<span class="u${goal}">${name(goal, 2)}</span>`;
+  const op = down ? "×" : "÷";
+  const nums = down ? per : [...per].reverse();
+  const lines = [];
+  if (step === 0) lines.push(`<p>How many ${name(goal, 2)} is ${big(amount)} ${name(start, amount)}? Press <strong>Next step</strong>.</p>`);
+  if (step >= 1) lines.push(`<p><strong>Find the facts.</strong> You need all three to get from ${name(start, 2)} to ${name(goal, 2)}.</p>`);
+  if (step >= 2) lines.push(`<p><strong>Turn each fact into a fraction worth 1.</strong> Put the unit you want to get rid of on the bottom.</p>`);
+  if (step >= 3) lines.push(`<p><strong>Cancel.</strong> Every unit on a top has a partner on a bottom, except ${name(goal, 2)}. Cross them out.</p>`);
+  if (step >= 4) lines.push(`<p><strong>Do the math.</strong> ${big(amount)} ${nums.map((n) => `${op} ${big(n)}`).join(" ")} = <strong>${big(answer)} ${name(goal, answer)}</strong></p>`);
+  $("s7steps").innerHTML = lines.join("");
+  $("s7next").disabled = step >= 4;
+}
+$("s7next").onclick = () => { s7.step++; s7Draw(); };
+$("s7new").onclick = () => s7New();
+s7New({ c: 0, down: true });
 </script>
 <script>
 // Show every fraction like 5/6 as a stacked fraction, including ones the page writes later.

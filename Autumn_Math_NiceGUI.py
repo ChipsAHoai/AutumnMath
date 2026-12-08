@@ -156,7 +156,7 @@ LEARN_TOPICS = {
 }
 LEARN_PAGES = {
     "*": "multiplication.html", "x": "multiplication.html",
-    "fraction": "fractions.html", "proportion": "fractions.html", "unit": "fractions.html",
+    "fraction": "fractions.html", "proportion": "fractions.html", "unit": "fractions.html", "chain": "fractions.html",
     "percent": "percent.html",
     "lcm": "lcm-gcf.html", "gcf": "lcm-gcf.html",
     "alg": "algebra.html", "multi_alg": "algebra.html", "hard_alg": "algebra.html",
@@ -331,7 +331,7 @@ TOPIC_NAMES = {
     "fraction": "fractions", "alg": "equations", "multi_alg": "equations", "hard_alg": "harder equations",
     "mix": "mixed problems", "parens": "parentheses", "decimal_multi_div": "decimals", "slope": "slope",
     "ruler": "inch ruler", "cm_ruler": "centimeter ruler", "lcm": "LCM", "gcf": "GCF", "percent": "percents", "line_eq": "line equations",
-    "proportion": "proportions", "unit": "unit conversions",
+    "proportion": "proportions", "unit": "unit conversions", "chain": "chain conversions",
 }
 
 
@@ -589,11 +589,13 @@ class MathQuizGame:
         user_input = self.input_text.strip()
         if self.symbol == "percent":
             user_input = user_input.replace("$", "").replace("%", "").replace(",", "")
+        elif self.symbol == "chain":
+            user_input = user_input.replace(",", "")  # 172,800 the way it's written in the question
         correct = False
         self.feedback_color = None
 
         try:
-            if self.symbol in ["fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler", "percent", "hard_alg", "line_eq", "unit"]:
+            if self.symbol in ["fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler", "percent", "hard_alg", "line_eq", "unit", "chain"]:
                 if self.symbol == "ruler":
                     if "/" not in user_input:
                         raise ValueError("Fraction required for ruler")
@@ -1238,7 +1240,7 @@ app.add_static_files('/learn', LEARN_DIR)
 # ---------- REGISTER QUIZ PAGES ----------
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
 #(15, "autumn", ["lcm", "gcf", "percent"])
-make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit"])
+make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain"])
 # Molly practices the 3s, 4s, 5s and 6s: each problem picks one table, times 1 through 10, on either side.
 # The 7s are 60% of problems (15 of every 25); the 2s through 6s share the rest evenly, 8% each.
 make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 15}, multiplication_range=(1, 10))
