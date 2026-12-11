@@ -8,6 +8,7 @@ import runpy
 import tempfile
 from types import SimpleNamespace
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import Mock, patch
 
 from nicegui import ui
@@ -827,8 +828,8 @@ class QuizProgressTests(unittest.TestCase):
         quiz.check_answer()
         self.assertTrue(quiz.answer_pending)
 
-    def story_quiz(self):
-        quiz = MathQuizGame(total_problems=15, allowed_ops=['*'], name='test', story=True)
+    def story_quiz(self, name='test'):
+        quiz = MathQuizGame(total_problems=15, allowed_ops=['*'], name=name, story=True)
         quiz.end_card = SimpleNamespace(visible=False)
         quiz.end_title_label, quiz.end_avatar_label, quiz.end_stars_label = Mock(), Mock(), Mock()
         quiz.end_details_label, quiz.end_message_label = Mock(), Mock()
@@ -837,19 +838,24 @@ class QuizProgressTests(unittest.TestCase):
     def test_story_voyage_plays_to_the_end(self):
         import json
         import random
-        import pirates
+        import story
         rng = random.Random(3)
-        seen_lucky = seen_detour = 0
-        for _ in range(300):
-            voyage = pirates.new_voyage('pip', rng)
+        seen_lucky = seen_detour = seen_adventure = 0
+        for n in range(400):
+            theme = ('pirates', 'space')[n % 2]
+            voyage = story.new_voyage(theme, 'pip', rng)
+            self.assertEqual(voyage['theme'], theme)
             self.assertEqual((voyage['phase'], len(voyage['paths'])), ('choose', 2))
             for _ in range(500):
                 if voyage['phase'] == 'done':
                     break
                 if voyage['phase'] == 'choose':
+                    for path in voyage['paths']:
+                        self.assertNotIn('{', story.route_label(voyage, path))
+                        seen_adventure += 'adventure' in path
                     pos = voyage['pos']
                     lucky = voyage['paths'][0]['lucky']
-                    needs_problem = pirates.choose(voyage, 0, rng)
+                    needs_problem = story.choose(voyage, 0, rng)
                     if lucky:  # a lucky route passes a stop with no problem
                         seen_lucky += 1
                         self.assertEqual(voyage['pos'], pos + 1)
@@ -858,22 +864,24 @@ class QuizProgressTests(unittest.TestCase):
                     continue
                 if rng.random() < 0.25:
                     length, boss_hp = voyage['length'], voyage['boss_hp']
-                    pirates.missed(voyage, rng)
+                    story.missed(voyage, rng)
                     if voyage['phase'] == 'boss':
-                        self.assertEqual(voyage['boss_hp'], min(boss_hp + 1, pirates.BOSS_MAX_HP))
+                        self.assertEqual(voyage['boss_hp'], min(boss_hp + 1, story.BOSS_MAX_HP))
                     else:  # a miss adds a detour stop
                         seen_detour += 1
                         self.assertEqual(voyage['length'], length + 1)
                 else:
-                    pirates.solved(voyage, rng)
+                    story.solved(voyage, rng)
                 self.assertNotIn('{', voyage['tale'])
                 json.dumps(voyage)  # saves with the rest of the quiz
+                if n % 25 == 0:
+                    ET.fromstring(story.voyage_svg(voyage))
             self.assertTrue(voyage['won'])
         self.assertTrue(seen_lucky and seen_detour)
+        self.assertTrue(seen_adventure > 1000)  # about half of all routes
         self.assertTrue(30 < seen_lucky < 1000)
 
     def test_story_mode_picks_a_route_then_answers_until_right(self):
-        import pirates
         quiz = self.story_quiz()
         quiz.start()
         # The voyage opens with two routes and no problem yet; answers are ignored until she picks.
@@ -892,7 +900,7 @@ class QuizProgressTests(unittest.TestCase):
         quiz.check_answer()
         self.assertEqual((quiz.question, quiz.solution), (question, solution))
         self.assertEqual(quiz.voyage['length'], length + 1)
-        self.assertEqual((quiz.life, quiz.wrong), (8, 1))
+        self.assertEqual((quiz.life, quiz.wrong), (10, 1))  # no hearts lost in story mode
         # A refresh keeps the same story and problem.
         restored = self.story_quiz()
         restored.restore_progress(copy.deepcopy(self.storage['test']))
@@ -945,21 +953,73 @@ class QuizProgressTests(unittest.TestCase):
         self.assertTrue(quiz.end_card.visible)
         self.assertNotIn('test', self.storage)  # a finished voyage clears the save
 
-    def test_story_mode_out_of_hearts_ends_the_voyage(self):
-        import notify
+    def test_story_mode_never_runs_out_of_hearts(self):
         quiz = self.story_quiz()
         quiz.start()
         quiz.voyage['paths'][0]['lucky'] = False
         quiz.choose_route(0)
-        with patch.object(notify, 'send_in_background'), patch.object(os, 'makedirs'), \
-                patch('builtins.open', create=True):
-            for _ in range(5):
-                quiz.input_text = str(quiz.solution + 1)
-                quiz.check_answer()
-        self.assertEqual(quiz.life, 0)
-        self.assertEqual((quiz.voyage['phase'], quiz.voyage['won']), ('done', False))
-        self.assertTrue(quiz.voyage['tale'].startswith('Out of hearts.'))
-        self.assertEqual(json.loads(self.stats_path.read_text())['test']['games_over'], 1)
+        question, length = quiz.question, quiz.voyage['length']
+        # Any number of misses and hints: the same problem stays and the way just gets longer.
+        for _ in range(8):
+            quiz.show_hint()
+            quiz.input_text = str(quiz.solution + 1)
+            quiz.check_answer()
+        self.assertEqual((quiz.life, quiz.wrong, quiz.question), (10, 8, question))
+        self.assertEqual(quiz.voyage['length'], length + 8)
+        self.assertEqual(quiz.voyage['phase'], 'solve')
+        self.assertTrue(quiz.in_play)
+        # In the boss fight a miss makes the boss need one more hit, up to 5.
+        quiz.voyage['phase'] = 'boss'
+        for _ in range(4):
+            quiz.input_text = str(quiz.solution + 1)
+            quiz.check_answer()
+        self.assertEqual(quiz.voyage['boss_hp'], 5)
+        self.assertTrue(quiz.in_play)
+
+    def test_story_theme_picks_the_crew_words_and_length(self):
+        import story
+        # Molly starts in space with Stardust; Autumn starts with the pirates.
+        molly = self.story_quiz('molly')
+        self.assertEqual((application['get_theme']('molly').ID, application['get_avatar']('molly')), ('space', 'stardust'))
+        self.assertEqual((application['get_theme']('autumn').ID, application['get_avatar']('autumn')), ('pirates', 'kit'))
+        molly.start()
+        self.assertEqual((molly.voyage['theme'], molly.voyage['captain'], molly.voyage['length']), ('space', 'stardust', 27))
+        self.assertTrue(molly.voyage['tale'])
+        self.assertIn(molly.voyage['port'], story.THEMES['space'].PORTS)
+        trip = {'dir': 'up', 'place': 0, 'lucky': False}
+        self.assertTrue(story.route_label(molly.voyage, trip).startswith('🚀 Fly up toward '))
+        # Switching story keeps a captain for each one; a crew member from the other story isn't used.
+        application['set_theme']('molly', 'pirates')
+        self.assertEqual(application['get_avatar']('molly'), 'kit')
+        application['set_avatar']('molly', 'pip')
+        application['set_theme']('molly', 'space')
+        self.assertEqual(application['get_avatar']('molly'), 'stardust')
+        application['set_avatar']('molly', 'bolt')
+        application['set_theme']('molly', 'pirates')
+        self.assertEqual(application['get_avatar']('molly'), 'pip')
+        # The voyage in progress keeps its own story even after a switch.
+        self.assertEqual(molly.theme.ID, 'space')
+        # Every adventure's lines fill in with every cast member.
+        for theme in story.THEMES.values():
+            voyage = story.new_voyage(theme.ID, theme.DEFAULT_CAPTAIN)
+            for i, adventure in enumerate(theme.ADVENTURES):
+                for key, options in theme.CAST.items():
+                    for option in options:
+                        cast = {k: v[0] for k, v in theme.CAST.items()} | {key: option}
+                        path = {'dir': theme.DIRECTIONS[0], 'place': 0, 'lucky': False, 'adventure': i, 'cast': cast}
+                        lines = [story.route_label(voyage, path)] + [
+                            story._fill(adventure[part], voyage, 'here', cast) for part in ('scene', 'win', 'lucky')] + [
+                            story._fill(line, voyage, 'here', cast) for line in adventure['worse']]
+                        for line in lines:
+                            self.assertNotIn('{', line)
+                            self.assertTrue(line.strip())
+        # Every crew member and villain draws.
+        for theme in story.THEMES.values():
+            for crew_id in theme.CREW:
+                ET.fromstring(story.crew_svg(crew_id, 80))
+            for i in range(len(theme.VILLAINS)):
+                ET.fromstring(story.villain_svg({'theme': theme.ID, 'boss': i}, 80))
+            ET.fromstring(story.treasure_route_svg(theme.ID, 3, 7, theme.DEFAULT_CAPTAIN, 'caption'))
 
     def test_times_table_practice(self):
         quiz = MathQuizGame(total_problems=200, allowed_ops=['*'], name='test',
