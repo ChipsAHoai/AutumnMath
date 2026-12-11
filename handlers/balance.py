@@ -1,7 +1,7 @@
 """Balance-scale hints for equations: solve one move at a time, doing the same thing to both sides.
 
 Terms are plain dicts so hints can be saved with the rest of the quiz:
-  {"t": "x", "n": 3}                      3x
+  {"t": "x", "n": 3}                      3x (n = −3 is −3x)
   {"t": "k", "v": -5}                     the number −5
   {"t": "fr", "num": 7, "den": 3}         the fraction 7/3
   {"t": "fx", "p": 2, "q": 3}             (2/3)x
@@ -26,7 +26,7 @@ def is_x(term):
 def _term_text(term):
     t = term["t"]
     if t == "x":
-        return False, "x" if term["n"] == 1 else f"{term['n']}x"
+        return term["n"] < 0, _x_label(abs(term["n"]))
     if t == "k":
         return term["v"] < 0, str(abs(term["v"]))
     if t == "fr":
@@ -70,12 +70,22 @@ def _or_zero(side):
 
 def _move_x(left, right):
     m = min(_x_count(left), _x_count(right))
+    if m < 0:
+        return _move_add_x(left, right, -m)
 
     def take(side):
         kept = [X(t["n"] - m) if t["t"] == "x" else t for t in side]
         return _or_zero([t for t in kept if not (t["t"] == "x" and t["n"] == 0)])
     return {"L": take(left), "R": take(right), "take": m,
             "move": f"Take {_x_label(m)} off both sides (the smaller pile of x's)"}
+
+
+def _move_add_x(left, right, m):
+    """7 − 3x = 2x − 8: add 3x to both sides; the −3x cancels and the x's left over are positive."""
+    def add(side):
+        kept = [X(t["n"] + m) if t["t"] == "x" else t for t in side]
+        return _or_zero([t for t in kept if not (t["t"] == "x" and t["n"] == 0)])
+    return {"L": add(left), "R": add(right), "move": f"Add {_x_label(m)} to both sides (it cancels the −{_x_label(m)})"}
 
 
 def _move_const(left, right):

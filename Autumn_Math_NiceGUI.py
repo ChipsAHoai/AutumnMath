@@ -15,14 +15,16 @@ from nicegui import ui, app
 from scratchpad import Scratchpad
 import notify
 import hsa_pages
+import pirates
 
 
 # ---------- KID-FRIENDLY HELPERS ----------
 AVATARS = ["🦊", "🐼", "🦄", "🐸", "🐯", "🐙", "🚀", "🌟"]
 
-# Each kid's default avatar and card colors on the welcome page.
+# Each kid's default avatar and card colors on the welcome page. "story": a pirate voyage instead of the battle game,
+# with a crew member (an id from pirates.CREW) as the avatar.
 KIDS = {
-    "autumn": {"avatar": "🦊", "gradient": "from-orange-400 to-pink-500"},
+    "autumn": {"avatar": pirates.DEFAULT_CAPTAIN, "gradient": "from-orange-400 to-pink-500", "story": True},
     "molly": {"avatar": "🦄", "gradient": "from-purple-400 to-sky-500"},
 }
 
@@ -115,6 +117,15 @@ a.am-linkbtn {
 }
 .q-btn.am-minikey { min-width: 48px; min-height: 48px; padding: 0 10px; }
 body.am-noscroll { overflow: hidden; }
+/* Story mode's captain picker: a card per crew member. */
+.am-crew { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.am-crew-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; cursor: pointer;
+  background: var(--am-surface); color: var(--am-ink); border: 2px solid var(--am-line); border-radius: 14px; font: inherit;
+}
+.am-crew-card:hover { border-color: var(--am-cool-light); }
+.am-crew-card.on { border-color: var(--am-mark); box-shadow: 0 0 0 2px var(--am-mark); }
+.am-crew-card .am-title { text-align: center; line-height: 1.1; }
 
 /* Quiz page: a rail for the fight, question and keypad; the scratchpad takes the rest. */
 .am-quiz {
@@ -153,6 +164,7 @@ LEARN_TOPICS = {
     "lcm-gcf.html": "LCM & GCF",
     "algebra.html": "Equations",
     "slope.html": "Slope",
+    "geometry.html": "Circles & Volume",
 }
 LEARN_PAGES = {
     "*": "multiplication.html", "x": "multiplication.html",
@@ -161,6 +173,7 @@ LEARN_PAGES = {
     "lcm": "lcm-gcf.html", "gcf": "lcm-gcf.html",
     "alg": "algebra.html", "multi_alg": "algebra.html", "hard_alg": "algebra.html",
     "slope": "slope.html", "line_eq": "slope.html",
+    "geometry": "geometry.html",
 }
 
 
@@ -248,11 +261,11 @@ def load_stats() -> dict:
         return {}
 
 
-def treat_dots_html(wins: int) -> str:
-    """The castle road in one line for the quiz page: a dot per win toward the next treat."""
+def treat_dots_html(wins: int, goal: str = "🏰") -> str:
+    """The road to the next treat in one line for the quiz page: a dot per win."""
     wins = min(wins, WINS_FOR_TREAT)
     dots = "".join(f'<span class="am-dot{" on" if i < wins else ""}"></span>' for i in range(WINS_FOR_TREAT))
-    return f"🏰 {dots} {wins} of {WINS_FOR_TREAT}"
+    return f'{goal} {dots} <span style="margin-left:4px">{wins} of {WINS_FOR_TREAT}</span>'
 
 
 def kid_stats(name: str) -> dict:
@@ -331,16 +344,28 @@ TOPIC_NAMES = {
     "fraction": "fractions", "alg": "equations", "multi_alg": "equations", "hard_alg": "harder equations",
     "mix": "mixed problems", "parens": "parentheses", "decimal_multi_div": "decimals", "slope": "slope",
     "ruler": "inch ruler", "cm_ruler": "centimeter ruler", "lcm": "LCM", "gcf": "GCF", "percent": "percents", "line_eq": "line equations",
-    "proportion": "proportions", "unit": "unit conversions", "chain": "chain conversions",
+    "proportion": "proportions", "unit": "unit conversions", "chain": "chain conversions", "geometry": "circles & volume",
 }
+
+
+def is_story(name: str) -> bool:
+    return KIDS.get(name, {}).get("story", False)
 
 
 def get_avatar(name: str) -> str:
     default = KIDS.get(name, {}).get("avatar", "🌟")
     try:
-        return app.storage.user.get(f"avatar_{name}", default)
+        avatar = app.storage.user.get(f"avatar_{name}", default)
     except RuntimeError:
-        return default
+        avatar = default
+    # A story kid's avatar is a crew member; an emoji picked before story mode falls back to the captain.
+    return avatar if not is_story(name) or avatar in pirates.CREW else default
+
+
+def avatar_html(name: str, height: int = 48) -> str:
+    """The avatar as markup: a drawn crew member in story mode, otherwise the emoji."""
+    avatar = get_avatar(name)
+    return pirates.crew_svg(avatar, height) if avatar in pirates.CREW else escape(avatar)
 
 
 def set_avatar(name: str, avatar: str):
@@ -368,7 +393,7 @@ def format_duration(seconds: float) -> str:
 # ---------- BASE QUIZ CLASS ----------
 class MathQuizGame:
     def __init__(self, total_problems=20, allowed_ops=None, name="player", multiplication_range=(3, 12),
-                 times_table=None):
+                 times_table=None, story=False):
         self.total_problems = total_problems
         self.allowed_ops = allowed_ops or ["+"]
         self.name = name
@@ -376,6 +401,9 @@ class MathQuizGame:
         # e.g. 3: every × problem uses 3, the other number from multiplication_range; [3, 4]: 3 or 4 each time;
         # {3: 1, 6: 3}: 3 or 6 each time, with 6 three times as often
         self.times_table = times_table
+        # Story mode: a pirate voyage (see pirates.py) decides how many problems there are and when the game ends.
+        self.story = story
+        self.voyage = None
 
         self.current_index = 0
         self.wrong = 0
@@ -437,10 +465,14 @@ class MathQuizGame:
         self.end_stars_label = None
         self.end_details_label = None
         self.end_message_label = None
+        self.tale_label = None  # story mode: what's happening on the voyage
+        self.voyage_view = None
+        self.route_row = None
+        self.route_buttons = []
 
     def start(self):
         # Only reset if not continuing a restored quiz
-        if self.start_time is None or self.current_index >= self.total_problems or self.life <= 0:
+        if self.start_time is None or self.finished or self.life <= 0:
             self.current_index = 0
             self.wrong = 0
             self.life = MAX_LIFE
@@ -451,7 +483,12 @@ class MathQuizGame:
             self.input_text = ""
             self.feedback = ""
             self.feedback_color = None
-            self.generate_problem()
+            if self.story:
+                # The voyage opens with a route to pick; the first problem comes with the trouble on the way.
+                self.voyage = pirates.new_voyage(get_avatar(self.name))
+                self.clear_problem()
+            else:
+                self.generate_problem()
             self.save_progress()
 
         if self.end_card:
@@ -490,9 +527,47 @@ class MathQuizGame:
         self.enemy_hp = self.enemy_max_hp = 1 + len(self.follow_up_questions)
         self.animate(self.enemy_label, "pop-in")
 
+    def clear_problem(self):
+        """No problem showing: the story is waiting for a route choice."""
+        if self.scratchpad:
+            self.scratchpad.run_method('clear')
+        self.follow_up_questions = []
+        self.after_correct = None
+        self.hint = None
+        self.hint_level = 0
+        self.symbol = ""
+        self.solution = None
+        self.question = ""
+        self.question_svg = None
+        self.slope_points = None
+        self.clear_plot()
+
+    @property
+    def finished(self):
+        if self.story:
+            return self.voyage is None or self.voyage["phase"] == "done"
+        return self.current_index >= self.total_problems
+
+    @property
+    def show_keypad(self):
+        return not (self.end_card and self.end_card.visible) and not (self.in_play and self.choosing)
+
+    @property
+    def choosing(self):
+        return bool(self.voyage) and self.voyage["phase"] == "choose"
+
     @property
     def in_play(self):
-        return self.start_time is not None and self.current_index < self.total_problems and self.life > 0
+        return self.start_time is not None and not self.finished and self.life > 0
+
+    def choose_route(self, index: int):
+        """Story mode: sail the route she picked. Trouble on the way brings a problem; a lucky route skips one."""
+        if not self.in_play or not self.choosing:
+            return
+        if pirates.choose(self.voyage, index):
+            self.generate_problem()
+        self.save_progress()
+        self.update_ui()
 
     def clear_plot(self):
         if self.plot:
@@ -584,18 +659,18 @@ class MathQuizGame:
         return "".join(svg_parts)
 
     def check_answer(self):
-        if self.answer_pending or not self.in_play:
+        if self.answer_pending or not self.in_play or self.choosing:
             return
         user_input = self.input_text.strip()
         if self.symbol == "percent":
             user_input = user_input.replace("$", "").replace("%", "").replace(",", "")
-        elif self.symbol == "chain":
+        elif self.symbol in ("chain", "geometry"):
             user_input = user_input.replace(",", "")  # 172,800 the way it's written in the question
         correct = False
         self.feedback_color = None
 
         try:
-            if self.symbol in ["fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler", "percent", "hard_alg", "line_eq", "unit", "chain"]:
+            if self.symbol in ["fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler", "percent", "hard_alg", "line_eq", "unit", "chain", "geometry"]:
                 if self.symbol == "ruler":
                     if "/" not in user_input:
                         raise ValueError("Fraction required for ruler")
@@ -644,17 +719,20 @@ class MathQuizGame:
             # Your avatar attacks; each correct answer takes one 💚 off the enemy.
             self.enemy_hp = max(self.enemy_hp - 1, 0)
             knockout = self.enemy_hp == 0
-            if knockout:
-                self.defeated += 1
-                self.feedback = self.after_correct or f"✅ Correct! You beat the {self.enemy}!"
+            if self.story:
+                fight = self.story_correct(knockout)
             else:
-                self.feedback = f"✅ Correct! You hit the {self.enemy}! Keep going!"
-            self.save_progress()
-            self.input_text = ""
-            self.update_ui()          # immediate visual feedback
-            fight = self.show_battle(player_attacks=True, knockout=knockout,
-                                     caption=(self.after_correct or f"You beat the {self.enemy}!") + " 🎉" if knockout
-                                     else f"You hit the {self.enemy}! 💥")
+                if knockout:
+                    self.defeated += 1
+                    self.feedback = self.after_correct or f"✅ Correct! You beat the {self.enemy}!"
+                else:
+                    self.feedback = f"✅ Correct! You hit the {self.enemy}! Keep going!"
+                self.save_progress()
+                self.input_text = ""
+                self.update_ui()          # immediate visual feedback
+                fight = self.show_battle(player_attacks=True, knockout=knockout,
+                                         caption=(self.after_correct or f"You beat the {self.enemy}!") + " 🎉" if knockout
+                                         else f"You hit the {self.enemy}! 💥")
 
             # pause so the attack (and knockout) can play before the next question
             ui.timer(fight or (1.0 if knockout else 0.6), self.advance_problem, once=True)
@@ -664,19 +742,47 @@ class MathQuizGame:
             self.life = max(self.life - MISS_DAMAGE, 0)
             self.wrong += 1
             self.input_text = ""
-            self.show_battle(player_attacks=False, knockout=self.life == 0,
-                             caption=f"The {self.enemy} hit you! −{MISS_DAMAGE} ❤️")
+            if self.story:
+                # The same problem stays; the trouble gets worse and the voyage takes a detour.
+                pirates.missed(self.voyage)
+                if self.voyage["phase"] == "boss" or self.life == 0:
+                    self.show_battle(player_attacks=False, knockout=self.life == 0,
+                                     caption=f"{pirates.boss_name(self.voyage)} hit you! −{MISS_DAMAGE} ❤️")
+            else:
+                self.show_battle(player_attacks=False, knockout=self.life == 0,
+                                 caption=f"The {self.enemy} hit you! −{MISS_DAMAGE} ❤️")
             if self.life == 0:
                 self.game_over()
                 self.update_ui()
                 return
-            self.feedback = f"💥 The {self.enemy} hit you! −{MISS_DAMAGE} ❤️ Try again!"
+            self.feedback = (f"−{MISS_DAMAGE} ❤️ Not quite. Try the same problem again!" if self.story
+                             else f"💥 The {self.enemy} hit you! −{MISS_DAMAGE} ❤️ Try again!")
             if self.hint:
                 # The picture that opens after a miss is free; the miss already cost hearts.
                 self.feedback += " Here's a hint 💡"
                 self.hint_level = min(self.hint_level + 1, handlers.visuals.hint_steps(self.hint))
             self.update_ui()
             self.save_progress()
+
+    def story_correct(self, knockout: bool) -> float:
+        """Story mode after a right answer. A finished problem moves the ship or hits the boss.
+        Returns how long to wait before moving on."""
+        if not knockout:
+            self.feedback = "✅ Correct! Keep going!"
+        else:
+            self.defeated += 1
+            boss_fight = self.voyage["phase"] == "boss"
+            pirates.solved(self.voyage)
+            self.feedback = self.after_correct or "✅ Correct!"
+        self.save_progress()
+        self.input_text = ""
+        self.update_ui()
+        if knockout and boss_fight:
+            beaten = self.voyage["phase"] == "done"
+            return self.show_battle(player_attacks=True, knockout=beaten,
+                                    caption=f"You beat {pirates.boss_name(self.voyage)}! 🎉" if beaten
+                                    else f"You hit {pirates.boss_name(self.voyage)}! 💥")
+        return 0
 
     def animate(self, element, animation, delay_ms=0):
         """Restart a CSS animation (from AVATAR_DANCE_CSS / BATTLE_CSS) on a label in the browser."""
@@ -695,12 +801,17 @@ class MathQuizGame:
         """Pop up the fight, play it, and close the pop-up. Returns how long it stays open."""
         if not self.battle_dialog:
             return 0
-        self.battle_avatar_label.set_text(get_avatar(self.name))
-        self.battle_enemy_label.set_text(self.enemy or "")
+        if self.story:
+            # Pictures, not emoji: the crew member against the boss.
+            self.battle_avatar_label.set_content(avatar_html(self.name, 120))
+            self.battle_enemy_label.set_content(pirates.villain_svg(self.voyage["boss"], 120))
+            enemy_hearts = "💚" * self.voyage["boss_hp"]
+        else:
+            self.battle_avatar_label.set_text(get_avatar(self.name))
+            self.battle_enemy_label.set_text(self.enemy or "")
+            enemy_hearts = "💚" * self.enemy_hp + "🤍" * (self.enemy_max_hp - self.enemy_hp)
         self.battle_caption_label.set_text(caption)
-        self.battle_status_label.set_text(
-            "❤️" * self.life + "🖤" * (MAX_LIFE - self.life) + "    " +
-            "💚" * self.enemy_hp + "🤍" * (self.enemy_max_hp - self.enemy_hp))
+        self.battle_status_label.set_text("❤️" * self.life + "🖤" * (MAX_LIFE - self.life) + "    " + enemy_hearts)
         self.battle_dialog.open()
         start = 300  # let the pop-up finish opening first
         if player_attacks:
@@ -715,7 +826,7 @@ class MathQuizGame:
 
     def close_battle(self):
         self.battle_dialog.close()
-        if self.answer_label and self.in_play and not self.answer_pending and not self.scratch_full:
+        if self.answer_label and self.in_play and not self.answer_pending and not self.scratch_full and not self.choosing:
             self.answer_label.run_method('focus')
 
     def celebrate(self):
@@ -758,7 +869,16 @@ class MathQuizGame:
             self.update_ui()
             return
         self.current_index += 1
-        if self.current_index < self.total_problems:
+        if self.story:
+            if self.voyage["phase"] == "done":
+                self.end_game()
+            elif self.voyage["phase"] == "boss":
+                self.generate_problem()
+            else:
+                self.clear_problem()  # wait for her to pick the next route
+            if self.voyage["phase"] != "done":
+                self.save_progress()
+        elif self.current_index < self.total_problems:
             self.generate_problem()
             self.save_progress()
         else:
@@ -785,6 +905,7 @@ class MathQuizGame:
             "enemy_hp": self.enemy_hp,
             "enemy_max_hp": self.enemy_max_hp,
             "defeated": self.defeated,
+            "voyage": self.voyage,
         }
 
     def restore_progress(self, saved):
@@ -792,7 +913,12 @@ class MathQuizGame:
         self.wrong = saved.get("wrong", 0)
         self.question = saved.get("question", "")
         sol = saved.get("solution", "")
-        self.solution = Fraction(sol) if "/" in sol else int(sol)
+        self.voyage = saved.get("voyage") if self.story else None
+        if self.story and not self.voyage:
+            raise ValueError("saved before story mode")  # start a fresh voyage
+        # Between stops there's no problem; otherwise the answer saved as text.
+        self.solution = (None if sol == "None" else Fraction(sol) if "/" in sol
+                         else float(sol) if "." in sol or "e" in sol else int(sol))
         self.symbol = saved.get("symbol", "")
         self.start_time = saved.get("start_time") or time.time()
         self.answer_pending = saved.get("answer_pending", False)
@@ -848,7 +974,10 @@ class MathQuizGame:
         if self.end_card:
             if self.end_title_label:
                 self.end_title_label.set_text(title)
-            self.end_avatar_label.set_text(get_avatar(self.name))
+            if self.story:
+                self.end_avatar_label.set_content(avatar_html(self.name, 140))
+            else:
+                self.end_avatar_label.set_text(get_avatar(self.name))
             self.end_stars_label.set_text(big)
             self.end_details_label.set_text(details)
             self.end_message_label.set_text(message)
@@ -868,6 +997,8 @@ class MathQuizGame:
                 f"Wins toward the next treat: {kid['streak']} of {WINS_FOR_TREAT} ({kid['wins']} wins in total)")
 
     def end_game(self):
+        if self.story:
+            return self.end_voyage()
         total_time = round(time.time() - self.start_time, 2)
         self.enemy = None
         self.animate(self.enemy_label, "pop-in")  # the trophy replaces the knocked-out enemy
@@ -898,7 +1029,43 @@ class MathQuizGame:
                            f"{END_MESSAGES[stars]} {WINS_FOR_TREAT - kid['streak']} more wins for a free treat! 🍦",
                            "🔁 Play again")
 
+    def end_voyage(self):
+        """Story mode: the boss is beaten. Same treat and email as the battle game, told as the voyage."""
+        total_time = round(time.time() - self.start_time, 2)
+        voyage = self.voyage
+        self.celebrate()
+        self.finish("🏴‍☠️ Voyage complete!", f"Time {total_time}s, Wrong {self.wrong}, Life {self.life}, "
+                    f"Problems {self.defeated}, Detours {voyage['detours']}")
+        kid = record_result(self.name, won=True)
+        self.update_treat_label(kid)
+        stars = star_rating(self.wrong)
+        detours = (f"{voyage['detours']} detour{'s' if voyage['detours'] != 1 else ''}" if voyage["detours"]
+                   else "no detours")
+        details = (f"{self.defeated} problems • {detours} • Time: {format_duration(total_time)} • "
+                   f"❤️ {self.life} left")
+        report = self.game_report(f"{self.name.capitalize()} finished a pirate voyage and beat "
+                                  f"{pirates.boss_name(voyage)}: {self.defeated} problems, {detours}, "
+                                  f"{'⭐' * stars}.", kid)
+        if kid["treat"]:
+            notify.send_in_background(
+                f"🎁 {self.name.capitalize()} earned free treat #{kid['treats']}!",
+                f"{self.name.capitalize()} found the treasure on {kid['last_treat']}: "
+                f"{WINS_FOR_TREAT} more math games won ({kid['wins']} in total).\n\n"
+                f"{report}\n\n"
+                "They'll be showing you their treat screen soon! 🍦🧋🍩")
+            self.show_end_card("🎁 TREASURE! FREE TREAT! 🎁", "🍦🧋🍩",
+                               f"{WINS_FOR_TREAT} voyages won! Treat #{kid['treats']} earned {kid['last_treat']}.",
+                               "Show this screen to get any treat you want: ice cream, boba, anything yummy!",
+                               "⛵ New voyage")
+            return
+        notify.send_in_background(f"✅ {self.name.capitalize()} finished a pirate voyage {'⭐' * stars}", report)
+        self.show_end_card("🏴‍☠️ Voyage complete!", "⭐" * stars, details,
+                           f"{END_MESSAGES[stars]} {WINS_FOR_TREAT - kid['streak']} more voyages to the treasure "
+                           "and a free treat! 🍦", "⛵ New voyage")
+
     def game_over(self):
+        if self.story:
+            return self.voyage_lost()
         self.finish("💀 Game over!", f"Game over: beat {self.defeated} of {self.total_problems}, Wrong {self.wrong}")
         kid = record_result(self.name, won=False)
         self.update_treat_label(kid)
@@ -911,16 +1078,34 @@ class MathQuizGame:
                            f"The {self.enemy} got you this time.",
                            f"Try again! Your {kid['streak']} of {WINS_FOR_TREAT} wins are safe. 💪", "🔁 Try again")
 
+    def voyage_lost(self):
+        voyage = self.voyage
+        pirates.lost(voyage)
+        boss = pirates.boss_name(voyage)
+        self.finish("💀 Out of hearts!", f"Game over: {self.defeated} problems, Wrong {self.wrong}, "
+                    f"Detours {voyage['detours']}")
+        kid = record_result(self.name, won=False)
+        self.update_treat_label(kid)
+        notify.send_in_background(
+            f"💀 {self.name.capitalize()}'s pirate voyage ended early",
+            self.game_report(f"{self.name.capitalize()} ran out of hearts after {self.defeated} problems. "
+                             f"{boss} won this time.", kid))
+        self.show_end_card("💀 Out of hearts!", "🌊", voyage["tale"],
+                           f"Try again! Your {kid['streak']} of {WINS_FOR_TREAT} wins are safe. 💪", "⛵ New voyage")
+
     def update_treat_label(self, kid=None):
         if self.treat_label:
-            self.treat_label.set_content(treat_dots_html((kid or kid_stats(self.name))["streak"]))
+            self.treat_label.set_content(treat_dots_html((kid or kid_stats(self.name))["streak"],
+                                                         "💰" if self.story else "🏰"))
 
     def update_ui(self):
-        if self.progress_label:
+        if self.story:
+            self.update_story_ui()
+        elif self.progress_label:
             question_number = min(self.current_index + 1, self.total_problems)
             self.progress_label.set_text(
                 f"Question {question_number} of {self.total_problems}")
-        if self.progress_bar:
+        if self.progress_bar and not self.story:
             self.progress_bar.set_value(self.current_index / self.total_problems)
         if self.life_label:
             self.life_label.set_text("❤️" * self.life + "🖤" * (MAX_LIFE - self.life))
@@ -952,7 +1137,7 @@ class MathQuizGame:
                 self.feedback_label.style("")  # reset to default
         if self.answer_label:
             self.answer_label.set_value(self.input_text)
-            active = self.in_play and not self.answer_pending
+            active = self.in_play and not self.answer_pending and not self.choosing
             self.answer_label.set_enabled(active)
             if active and not self.scratch_full:
                 self.answer_label.run_method('focus')
@@ -974,6 +1159,32 @@ class MathQuizGame:
             self.learn_button.visible = self.in_play and url is not None
             if url:
                 self.learn_button.props(f'href={url}')
+
+
+    def update_story_ui(self):
+        """The voyage map, the story so far, and the two routes when it's time to choose."""
+        voyage = self.voyage
+        if self.voyage_view:
+            self.voyage_view.set_content(pirates.voyage_svg(voyage) if voyage else "")
+        if self.progress_label:
+            if not voyage or not self.start_time:
+                self.progress_label.set_text("")
+            elif voyage["phase"] == "boss":
+                self.progress_label.set_text(f"Boss fight! {voyage['boss_hp']} hit{'s' if voyage['boss_hp'] != 1 else ''} to go")
+            elif voyage["phase"] == "done":
+                self.progress_label.set_text("")
+            else:
+                left = voyage["length"] - voyage["pos"]
+                detours = f" ({voyage['detours']} detour{'s' if voyage['detours'] != 1 else ''})" if voyage["detours"] else ""
+                self.progress_label.set_text(f"{left} stop{'s' if left != 1 else ''} to {voyage['island']}{detours}")
+        if self.tale_label:
+            self.tale_label.set_text(voyage["tale"] if voyage and self.start_time else "")
+        choosing = self.in_play and self.choosing
+        if self.route_row:
+            self.route_row.visible = choosing
+        if choosing:
+            for button, path in zip(self.route_buttons, voyage["paths"]):
+                button.set_text(f"🧭 {pirates.route_label(path)}")
 
 
 # keypad helpers
@@ -1031,9 +1242,10 @@ def create_svg_container(classes='w-[520px] h-[140px]'):
 def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_range=(3, 12), times_table=None):
     @ui.page(f'/{name}', dark=True)
     def page():
+        story = is_story(name)
         quiz = MathQuizGame(total_problems=total_problems,
                             allowed_ops=ops, name=name, multiplication_range=multiplication_range,
-                            times_table=times_table)
+                            times_table=times_table, story=story)
         ui.add_css(AVATAR_DANCE_CSS)
         ui.add_css(BATTLE_CSS)
         ui.keyboard(on_key=lambda e: handle_keyboard_event(quiz, e), repeating=False,
@@ -1063,10 +1275,10 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
                     quiz.clear_plot()
                 else:
                     if quiz.start_button:
-                        quiz.start_button.visible = quiz.current_index >= quiz.total_problems
+                        quiz.start_button.visible = quiz.finished
                         quiz.start_button.update()
                     return
-            quiz.question = "Press ▶️ Start Quiz to begin"
+            quiz.question = "Press ⛵ Set sail to begin" if story else "Press ▶️ Start Quiz to begin"
             quiz.update_ui()
 
         # Left rail: the fight, the question and the keypad together. Right: the scratchpad, problem pinned on top.
@@ -1092,30 +1304,55 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
                 with ui.row().classes("items-center gap-3 no-wrap"):
                     ui.link("🏠", "/").classes("text-2xl no-underline").props('aria-label="Home"')
                     create_svg_container("am-title text-2xl").set_content(
-                        f'{name.capitalize()}\'s <span class="am-hl">Adventure</span>')
+                        f'{name.capitalize()}\'s <span class="am-hl">{"Voyage" if story else "Adventure"}</span>')
 
-                # The fight, progress through the quiz, and wins toward the treat castle.
-                with ui.column().classes("am-bench gap-2 px-4 py-3 w-full"):
-                    with ui.row().classes("items-center justify-between w-full no-wrap gap-1"):
-                        quiz.avatar_label = ui.label(get_avatar(name)).classes("am-face inline-block")
+                if story:
+                    # The voyage: the ship's progress to the island, hearts, stops left, and wins toward the treasure.
+                    with ui.column().classes("am-bench gap-2 px-4 py-3 w-full"):
+                        quiz.voyage_view = create_svg_container("w-full")
                         quiz.life_label = ui.label("❤️" * MAX_LIFE).classes("am-hearts")
-                        ui.label("⚔️").classes("text-lg")
-                        quiz.enemy_hp_label = ui.label("").classes("am-hearts")
-                        quiz.enemy_label = ui.label("").classes("am-face inline-block")
-                    with ui.row().classes("items-center justify-between w-full no-wrap text-sm am-muted"):
-                        quiz.progress_label = ui.label("")
-                        quiz.treat_label = create_svg_container("am-mini-road")
+                        quiz.progress_label = ui.label("").classes("text-sm font-bold")
+                        quiz.treat_label = create_svg_container("am-mini-road text-sm am-muted")
                         quiz.update_treat_label()
-                    quiz.progress_bar = ui.linear_progress(value=0, show_value=False, size='12px',
-                                                           color='orange').props('rounded').classes('am-progress w-full')
+                    # Kept for the dances; the picture on the map is the one that moves.
+                    quiz.avatar_label = create_svg_container("hidden")
+
+                if not story:
+                    # The fight, progress through the quiz, and wins toward the treat castle.
+                    with ui.column().classes("am-bench gap-2 px-4 py-3 w-full"):
+                        with ui.row().classes("items-center justify-between w-full no-wrap gap-1"):
+                            quiz.avatar_label = ui.label(get_avatar(name)).classes("am-face inline-block")
+                            quiz.life_label = ui.label("❤️" * MAX_LIFE).classes("am-hearts")
+                            ui.label("⚔️").classes("text-lg")
+                            quiz.enemy_hp_label = ui.label("").classes("am-hearts")
+                            quiz.enemy_label = ui.label("").classes("am-face inline-block")
+                        with ui.row().classes("items-center justify-between w-full no-wrap text-sm am-muted"):
+                            quiz.progress_label = ui.label("")
+                            quiz.treat_label = create_svg_container("am-mini-road")
+                            quiz.update_treat_label()
+                        quiz.progress_bar = ui.linear_progress(value=0, show_value=False, size='12px',
+                                                               color='orange').props('rounded').classes('am-progress w-full')
 
                 def pick_avatar(avatar):
                     set_avatar(name, avatar)
-                    quiz.avatar_label.set_text(avatar)
+                    if story:
+                        crew_picker.refresh()
+                    else:
+                        quiz.avatar_label.set_text(avatar)
                     quiz.update_treat_label()
                     quiz.celebrate()
 
                 with ui.column().classes("am-bench gap-3 px-4 py-4 w-full"):
+                    if story:
+                        quiz.tale_label = ui.label("").classes("am-story text-lg")
+                        # After each stop: two routes. One in ten is lucky and skips a problem.
+                        with ui.column().classes("gap-2 w-full") as quiz.route_row:
+                            ui.label("Which way, Captain?").classes("text-xl am-title")
+                            quiz.route_buttons = [
+                                ui.button("", on_click=lambda _, i=i: quiz.choose_route(i), color=None).classes(
+                                    "am-btn am-cool text-lg w-full").props('no-caps align=left')
+                                for i in range(2)]
+                        quiz.route_row.visible = False
                     quiz.feedback_label = ui.label("").classes("text-lg")
                     quiz.question_label = create_svg_container("text-lg whitespace-normal")
                     with ui.row().classes("gap-2"):
@@ -1131,7 +1368,7 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
                         quiz.learn_button.visible = False
 
                 with ui.card().classes("am-bench am-end items-center p-8 w-full") as quiz.end_card:
-                    quiz.end_avatar_label = ui.label("").classes("text-7xl")
+                    quiz.end_avatar_label = (create_svg_container("") if story else ui.label("").classes("text-7xl"))
                     quiz.end_title_label = ui.label("🎉 You did it!").classes("text-3xl font-bold")
                     quiz.end_stars_label = ui.label("").classes("text-5xl")
                     quiz.end_details_label = ui.label("").classes("text-xl")
@@ -1139,7 +1376,11 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
                 quiz.end_card.visible = False
 
                 play_area = ui.column().classes("am-bench gap-3 px-4 py-4 w-full")
-                play_area.bind_visibility_from(quiz.end_card, 'visible', backward=lambda shown: not shown)
+                if story:
+                    # Between stops she picks a route instead of typing an answer.
+                    play_area.bind_visibility_from(quiz, 'show_keypad')
+                else:
+                    play_area.bind_visibility_from(quiz.end_card, 'visible', backward=lambda shown: not shown)
                 with play_area:
                     quiz.answer_label = ui.input('Your answer').bind_value(quiz, 'input_text').props(
                         'outlined autocomplete=off'
@@ -1168,18 +1409,34 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
                                     "am-btn am-key text-xl")
                     ui.label('Enter: submit • Backspace: erase one • Esc: clear all').classes('text-xs am-muted')
 
-                quiz.start_button = ui.button("▶️ Start Quiz", on_click=lambda q=quiz: q.start(), color=None).classes(
+                quiz.start_button = ui.button("⛵ Set sail" if story else "▶️ Start Quiz", on_click=lambda q=quiz: q.start(), color=None).classes(
                     "am-btn am-good text-xl px-6 py-3"
                 ).props('data-quiz-start')
 
                 # Kids can pick their player whenever a quiz isn't in progress.
-                with ui.column().classes("gap-1") as avatar_picker:
-                    ui.label("Pick your player:").classes("text-lg")
-                    with ui.row().classes("gap-1"):
-                        for avatar in AVATARS:
-                            ui.button(avatar, on_click=lambda _, a=avatar: pick_avatar(a)).props(
-                                'flat round'
-                            ).classes("text-3xl")
+                with ui.column().classes("gap-1 w-full") as avatar_picker:
+                    if story:
+                        ui.label("Pick your captain:").classes("text-lg")
+
+                        @ui.refreshable
+                        def crew_picker():
+                            chosen = get_avatar(name)
+                            with ui.element('div').classes("am-crew"):
+                                for crew_id, (full, _, job, power, _) in pirates.CREW.items():
+                                    with ui.element('button').classes("am-crew-card" + (" on" if crew_id == chosen else "")).props(
+                                            f'type=button aria-pressed={"true" if crew_id == chosen else "false"}').on(
+                                            'click', lambda _, c=crew_id: pick_avatar(c)):
+                                        create_svg_container("").set_content(pirates.crew_svg(crew_id, 84))
+                                        ui.label(full).classes("am-title text-base")
+                                        ui.label(job).classes("text-xs am-muted")
+                        crew_picker()
+                    else:
+                        ui.label("Pick your player:").classes("text-lg")
+                        with ui.row().classes("gap-1"):
+                            for avatar in AVATARS:
+                                ui.button(avatar, on_click=lambda _, a=avatar: pick_avatar(a)).props(
+                                    'flat round'
+                                ).classes("text-3xl")
                 avatar_picker.bind_visibility_from(quiz.start_button, 'visible')
 
             # Scratch work stays visible while moving through follow-up questions.
@@ -1224,9 +1481,14 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
         with ui.dialog() as quiz.battle_dialog, ui.card().classes(
                 "am-bench items-center gap-2 px-10 py-8"):
             with ui.row().classes("items-center gap-10"):
-                quiz.battle_avatar_label = ui.label("").classes("text-8xl inline-block")
-                ui.label("⚔️").classes("text-5xl")
-                quiz.battle_enemy_label = ui.label("").classes("text-8xl inline-block")
+                if story:
+                    quiz.battle_avatar_label = create_svg_container("inline-block")
+                    ui.label("⚔️").classes("text-5xl")
+                    quiz.battle_enemy_label = create_svg_container("inline-block")
+                else:
+                    quiz.battle_avatar_label = ui.label("").classes("text-8xl inline-block")
+                    ui.label("⚔️").classes("text-5xl")
+                    quiz.battle_enemy_label = ui.label("").classes("text-8xl inline-block")
             quiz.battle_caption_label = ui.label("").classes("text-2xl font-bold")
             quiz.battle_status_label = ui.label("").classes("text-sm whitespace-pre")
 
@@ -1240,7 +1502,7 @@ app.add_static_files('/learn', LEARN_DIR)
 # ---------- REGISTER QUIZ PAGES ----------
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
 #(15, "autumn", ["lcm", "gcf", "percent"])
-make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain"])
+make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain", "geometry"])
 # Molly practices the 3s, 4s, 5s and 6s: each problem picks one table, times 1 through 10, on either side.
 # The 7s are 60% of problems (15 of every 25); the 2s through 6s share the rest evenly, 8% each.
 make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 15}, multiplication_range=(1, 10))
@@ -1258,14 +1520,23 @@ def root_page():
                     f"items-center p-5 rounded-3xl cursor-pointer bg-gradient-to-br {kid['gradient']} "
                     "text-white w-96 max-w-full hover:scale-105 transition-transform"
                 ).on('click', lambda _, n=name: ui.navigate.to(f'/{n}')):
-                    ui.label(get_avatar(name)).classes("text-6xl")
-                    ui.label(name.capitalize()).classes("text-2xl font-bold")
                     stats = kid_stats(name)
-                    create_svg_container("w-full").set_content(castle_road_svg(stats["streak"], get_avatar(name)))
+                    if kid.get("story"):
+                        # Her captain, and voyages won as islands on the way to the treasure.
+                        create_svg_container("").set_content(avatar_html(name, 96))
+                        ui.label(name.capitalize()).classes("text-2xl font-bold")
+                        left = WINS_FOR_TREAT - stats["streak"]
+                        create_svg_container("w-full").set_content(pirates.treasure_route_svg(
+                            stats["streak"], WINS_FOR_TREAT, get_avatar(name),
+                            f"{stats['streak']} of {WINS_FOR_TREAT} voyages · {left} more to the treasure 🎁"))
+                    else:
+                        ui.label(get_avatar(name)).classes("text-6xl")
+                        ui.label(name.capitalize()).classes("text-2xl font-bold")
+                        create_svg_container("w-full").set_content(castle_road_svg(stats["streak"], get_avatar(name)))
                     if stats["treats"]:
                         ui.label(f"🎁 {stats['treats']} treat{'s' if stats['treats'] > 1 else ''} earned").classes(
                             "text-sm font-bold")
-                    ui.label("Let's play! ▶️").classes("text-lg")
+                    ui.label("Set sail! ⛵" if kid.get("story") else "Let's play! ▶️").classes("text-lg")
         ui.label("📖 Learn with pictures").classes("text-2xl mt-6")
         with ui.row().classes("gap-3 justify-center"):
             for page, title in LEARN_TOPICS.items():

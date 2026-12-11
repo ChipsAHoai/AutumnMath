@@ -1,4 +1,4 @@
-from . import arithmetic, fraction, alg, mix, multi_alg, hard_alg, line_eq, proportion, units, chain, parens, decimal_multi_div, slope, ruler, cm_ruler
+from . import arithmetic, fraction, alg, mix, multi_alg, hard_alg, line_eq, proportion, units, chain, geometry, parens, decimal_multi_div, slope, ruler, cm_ruler
 from . import common_multiples, percent, visuals
 
 registry = {
@@ -19,6 +19,7 @@ registry = {
     "proportion": proportion.generate,
     "unit": units.generate,
     "chain": chain.generate,
+    "geometry": geometry.generate,
     "parens": parens.generate,
     "decimal_multi_div": decimal_multi_div.generate,
     "slope": slope.generate,

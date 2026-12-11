@@ -316,14 +316,20 @@ def _money(amount) -> str:
     return f"${cents // 100}" if cents % 100 == 0 else f"${cents // 100}.{cents % 100:02d}"
 
 
+def _plain(amount) -> str:
+    return f"{float(amount):g}"
+
+
 def _swatch(x, y, fill, label, hatched=False):
     box = (f'<rect x="{x}" y="{y - 13}" width="16" height="16" rx="4" fill="url(#off)" stroke="{BAD}" stroke-width="2" />'
            if hatched else f'<rect x="{x}" y="{y - 13}" width="16" height="16" rx="4" fill="{fill}" stroke="{INK}" stroke-width="1.5" />')
     return box + _text(x + 24, y, label, size=14, anchor="start")
 
 
-def percent_bar_svg(whole, pct=None, part=None, sign=1, step: int = 1, note=None) -> str:
-    """The whole price is 100%. A sale cuts a piece off the start of the bar; tax or a fee adds a piece past 100%."""
+def percent_bar_svg(whole, pct=None, part=None, sign=1, step: int = 1, note=None, money=True) -> str:
+    """The whole price is 100%. A sale cuts a piece off the start of the bar; tax or a fee adds a piece past 100%.
+    With money=False the amounts are plain numbers, like 50 jellybeans."""
+    fmt = _money if money else _plain
     width, x0, length, top, bar_height = 540, 30, 400, 74, 54
     finding_percent = pct is None
     share = part / whole if finding_percent else pct / 100
@@ -350,7 +356,7 @@ def percent_bar_svg(whole, pct=None, part=None, sign=1, step: int = 1, note=None
             x = x0 + length * tenth / 10
             parts.append(f'<path d="M{x:.1f} {top + 3} V{top + bar_height - 3}" stroke="{INK}" stroke-opacity="0.35" '
                          f'stroke-dasharray="4 3" />')
-        box = _money(whole / 10)
+        box = fmt(whole / 10)
         # Long values like $5.925 don't fit in a box; the caption below still gives 10% of the price.
         if step >= 2 and base == 10 and len(box) <= 6:
             for tenth in range(10):
@@ -359,9 +365,9 @@ def percent_bar_svg(whole, pct=None, part=None, sign=1, step: int = 1, note=None
     marks = (("0%", 0), ("100%", 1)) if finding_percent else (("0%", 0), ("50%", 0.5), ("100%", 1))
     for label, frac in marks:
         parts.append(_text(x0 + length * frac, top + bar_height + 20, label, size=13, fill=MUTED))
-    parts.append(_text(x0 + length, top - 14, f"100% = {_money(whole)}", size=17,
+    parts.append(_text(x0 + length, top - 14, f"100% = {fmt(whole)}", size=17,
                        anchor="middle" if adds_on else "end", display=True, fill=COOL))
-    label = f"{pct}% = ?" if not finding_percent else f"{_money(part)} = ?%"
+    label = f"{pct}% = ?" if not finding_percent else f"{fmt(part)} = ?%"
     label_color = INK if finding_percent else GOOD if adds_on else BAD
     if adds_on:
         parts.append(_text(x0 + length + piece / 2, top - 38, label, size=17, display=True, fill=label_color))
@@ -384,22 +390,109 @@ def percent_bar_svg(whole, pct=None, part=None, sign=1, step: int = 1, note=None
         else:
             build = f"{pct}% = {pct} × 1%"
         if step == 1:
-            captions = [f"Find {pct}% of {_money(whole)}.",
+            captions = [f"Find {pct}% of {fmt(whole)}.",
                         "Start with an easy piece: 10% moves the decimal point one place left."
                         if base == 10 else "Start with an easy piece: 1% moves the decimal point two places left."]
         else:
-            captions = [f"{base}% of {_money(whole)} = {_money(whole * base / 100)}", build]
+            captions = [f"{base}% of {fmt(whole)} = {fmt(whole * base / 100)}", build]
         captions.append("For the total, add it to the price." if sign > 0
                         else "For what's left, take it away from the price.")
     elif step == 1:
-        captions = [f"What part of {_money(whole)} is {_money(part)}?",
-                    "Try finding 1% of the price first."]
+        captions = [f"What part of {fmt(whole)} is {fmt(part)}?",
+                    f"Try finding 1% of {fmt(whole)} first."]
     else:
-        captions = [f"1% of {_money(whole)} = {_money(whole / 100)}",
-                    f"How many of those make {_money(part)}? That's the percent."]
+        captions = [f"1% of {fmt(whole)} = {fmt(whole / 100)}",
+                    f"How many of those make {fmt(part)}? That's the percent."]
     if note:
         captions.insert(0, note)
     caption, bottom = _captions(captions, legend_y + (36 if not finding_percent else 0), width)
+    return _svg(width, bottom + 2, parts + caption)
+
+
+def percent_back_svg(paid, pct, sign, step: int = 1) -> str:
+    """Working backwards: the price after the change is a known percent of a missing 100%.
+    The bar is cut into equal boxes; step 2 finds one box, and never multiplies it out to 100%."""
+    width, x0, top, bar_height = 540, 30, 82, 54
+    share = 100 + sign * pct
+    box = next(b for b in (50, 25, 10) if share % b == 0)
+    per_box = paid * box / share
+    scale = 400 / max(100, share)  # pixels per percent; the whole drawing is 400 wide
+    full = 100 * scale
+    parts = [f'<defs><pattern id="off" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+             f'<path d="M0 0 V9" stroke="{BAD}" stroke-width="4" /></pattern></defs>',
+             f'<rect x="{x0}" y="{top}" width="{full:.1f}" height="{bar_height}" rx="8" fill="{MARK}" stroke="{INK}" stroke-width="2" />']
+    if sign < 0:
+        parts.append(f'<rect x="{x0}" y="{top}" width="{pct * scale:.1f}" height="{bar_height}" rx="8" fill="url(#off)" '
+                     f'stroke="{BAD}" stroke-width="2" />')
+    else:
+        parts.append(f'<rect x="{x0 + full:.1f}" y="{top}" width="{pct * scale:.1f}" height="{bar_height}" rx="6" fill="{GOOD}" '
+                     f'stroke="{INK}" stroke-width="2" />')
+    end = max(100, share)
+    for cut in range(box, end, box):
+        x = x0 + cut * scale
+        parts.append(f'<path d="M{x:.1f} {top + 3} V{top + bar_height - 3}" stroke="{INK}" stroke-opacity="0.45" '
+                     f'stroke-dasharray="4 3" />')
+    if step >= 2:
+        label = _money(per_box)
+        for i in range(end // box):
+            parts.append(_text(x0 + (i + 0.5) * box * scale, top + bar_height - 10, label,
+                               size=12 if len(label) > 3 or box * scale < 40 else 14, bold=True))
+    # The bracket above covers everything Autumn paid when it's more than 100%, or the missing 100% after a sale.
+    over = share * scale if sign > 0 else full
+    parts.append(f'<path d="M{x0} {top - 8} V{top - 16} H{x0 + over:.1f} V{top - 8}" fill="none" stroke="{COOL}" stroke-width="2" />')
+    above = f"{share}% = {_money(paid)}" if sign > 0 else "100% = ? (the original)"
+    parts.append(_text(x0 + over / 2, top - 24, above, size=17, display=True, fill=COOL))
+    below_y = top + bar_height + 22
+    if sign < 0:
+        kept_x = x0 + pct * scale
+        parts.append(_text(x0 + pct * scale / 2, below_y, f"{pct}% off", size=14, fill=BAD, bold=True))
+        parts.append(_text((kept_x + x0 + full) / 2, below_y, f"{share}% = {_money(paid)}", size=16, bold=True))
+    else:
+        parts.append(_text(x0 + full / 2, below_y, "100% = ? (before)", size=16, bold=True))
+        parts.append(_text(x0 + full + pct * scale / 2, below_y, f"+{pct}%", size=14, fill=GOOD, bold=True))
+
+    boxes_paid, boxes_all = share // box, 100 // box
+    if step == 1:
+        lines = [f"{_money(paid)} is what's left after {pct}% off, so it's {share}% of the original price." if sign < 0
+                 else f"{_money(paid)} already has the {pct}% in it, so it's {share}% of the price before.",
+                 f"Careful: {pct}% of {_money(paid)} is the wrong piece. The {pct}% was of the original price.",
+                 f"Cut the bar into boxes of {box}%. {_money(paid)} fills {boxes_paid} "
+                 f"box{'es' if boxes_paid > 1 else ''}."]
+    else:
+        lines = [f"{boxes_paid} boxes = {_money(paid)}, so 1 box = {_money(paid)} ÷ {boxes_paid} = {_money(per_box)}"
+                 if boxes_paid > 1 else f"1 box ({box}%) = {_money(paid)}",
+                 f"100% is {boxes_all} boxes: {boxes_all} × {_money(per_box)} = ?",
+                 "Check: take the percent off (or add it on) and see if you get back to " + _money(paid) + "."]
+    caption, bottom = _captions(lines, below_y + 32, width)
+    return _svg(width, bottom + 2, parts + caption)
+
+
+def interest_svg(p, r, t, step: int = 1) -> str:
+    """Simple interest as a row of years: the same piece, r% of the starting money, gets added each year."""
+    width, top, h = 540, 40, 56
+    start_w, gap = 120, 6
+    year_w = min(90, (width - 60 - start_w - gap * t) / t)
+    each = p * r / 100
+    parts = [f'<rect x="30" y="{top}" width="{start_w}" height="{h}" rx="8" fill="{MARK}" stroke="{INK}" stroke-width="2" />',
+             _text(30 + start_w / 2, top + 24, "Start", size=13, fill=INK),
+             _text(30 + start_w / 2, top + 44, _money(p), size=17, display=True)]
+    x = 30 + start_w + gap
+    for year in range(1, t + 1):
+        parts += [f'<rect x="{x:.1f}" y="{top}" width="{year_w:.1f}" height="{h}" rx="8" fill="{GOOD}" fill-opacity="0.25" '
+                  f'stroke="{GOOD}" stroke-width="2" />',
+                  _text(x + year_w / 2, top + 22, f"Year {year}", size=12, fill=INK),
+                  _text(x + year_w / 2, top + 44, f"+{_money(each)}" if step >= 2 else f"+{r}%", size=15, bold=True,
+                        fill=GOOD)]
+        x += year_w + gap
+    if step == 1:
+        lines = [f"Simple interest: each year adds {r}% of the starting {_money(p)}. Every year adds the same amount.",
+                 "Interest = starting money × rate × years (I = P × r × t)",
+                 f"Find {r}% of {_money(p)} first: 1% moves the decimal point two places left."]
+    else:
+        lines = [f"{r}% of {_money(p)} = {_money(each)} each year",
+                 f"{t} years: {t} × {_money(each)} = ?",
+                 f"For the total, add the interest to the starting {_money(p)}."]
+    caption, bottom = _captions(lines, top + h + 34, width)
     return _svg(width, bottom + 2, parts + caption)
 
 
@@ -410,6 +503,9 @@ TILE = 30
 def _tile_items(term, leave=0, var="x"):
     """Drawable pieces for one term: list of (width, height, draw(x, bottom)). `var` is the letter on the tiles."""
     t = term["t"]
+    if t == "x" and term["n"] < 0:
+        count = -term["n"]
+        return [_negative_x_tile(f"−{var}", 34)] * count if count <= 6 else [_negative_x_tile(f"−{count}{var}", 52)]
     if t == "x":
         items = []
         going = min(leave, term["n"])
@@ -487,6 +583,14 @@ def _x_tile(label, w=TILE, size=18):
     return (w, TILE, lambda x, b: (
         f'<rect x="{x}" y="{b - TILE}" width="{w}" height="{TILE}" rx="6" fill="{ORANGE}" />'
         + _text(x + w / 2, b - 9, label, size=size, fill="white", display=True)))
+
+
+def _negative_x_tile(label, w):
+    """A minus x: red and dashed like a minus number, so adding the same x's cancels it."""
+    return (w, TILE, lambda x, b: (
+        f'<rect x="{x}" y="{b - TILE}" width="{w}" height="{TILE}" rx="6" fill="{BAD_SOFT}" stroke="{BAD}" '
+        f'stroke-width="2.5" stroke-dasharray="4 3" />'
+        + _text(x + w / 2, b - 9, label, size=18 if w < 40 else 16, fill=BAD, display=True)))
 
 
 def _pan_rows(side, leave, pan_w, var="x"):
@@ -913,6 +1017,156 @@ def fraction_svg(n1, d1, n2, d2, step: int = 1) -> str:
     return _svg(width, bottom + 2, parts + caption)
 
 
+# ---------- CIRCLES AND VOLUME: THE SHAPE, THEN THE FORMULA ----------
+def _circle_parts(hint, cx, cy, R):
+    unit = hint["unit"]
+    ask = hint["ask"]
+    backwards = "around" in hint
+    parts = []
+    if ask == "area":
+        parts.append(f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="{MARK}" fill-opacity="0.55" stroke="{INK}" stroke-width="2.5" />')
+        parts.append(_text(cx, cy + R * 0.55, "area = ?", size=17, display=True))
+    else:
+        parts.append(f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="white" stroke="{ORANGE}" stroke-width="6" />')
+        around = f"{_plain(Fraction(hint['around']))} {unit}" if backwards else "?"
+        parts.append(_text(cx, cy - R - 14, f"circumference = {around}", size=16, fill=ORANGE, display=True))
+    if backwards:
+        across, label = (2 * R, "?") if ask == "diameter" else (R, "?")
+        line_from = cx - R if ask == "diameter" else cx
+    else:
+        r = hint["r"]
+        across = 2 * R if hint["given"] == "diameter" else R
+        line_from = cx - R if hint["given"] == "diameter" else cx
+        label = f"{2 * r if hint['given'] == 'diameter' else r} {unit}"
+    parts += [f'<path d="M{line_from} {cy} H{line_from + across}" stroke="{PURPLE}" stroke-width="3.5" stroke-linecap="round" />',
+              f'<circle cx="{cx}" cy="{cy}" r="4" fill="{PURPLE}" />',
+              _text(line_from + across / 2, cy - 10, label, size=17, fill=PURPLE, display=True)]
+    return parts
+
+
+def _box_parts(hint, cx, bottom):
+    unit, l, w = hint["unit"], hint["l"], hint["w"]
+    h = hint.get("h")
+    tall = h or max(2, hint["volume"] // (l * w))  # the drawing's height; its label stays "?" when it's the answer
+    s = min(240 / (l + 0.6 * w), 150 / (tall + 0.4 * w), 24)
+    fw, fh, dx, dy = l * s, tall * s, 0.6 * w * s, 0.4 * w * s
+    x0 = cx - (fw + dx) / 2
+    y0 = bottom - fh  # top of the front face
+    parts = [
+        f'<path d="M{x0:.1f} {y0:.1f} L{x0 + dx:.1f} {y0 - dy:.1f} H{x0 + fw + dx:.1f} L{x0 + fw:.1f} {y0:.1f} Z" '
+        f'fill="{MARK}" fill-opacity="0.35" stroke="{INK}" stroke-width="2" stroke-linejoin="round" />',
+        f'<path d="M{x0 + fw:.1f} {y0:.1f} L{x0 + fw + dx:.1f} {y0 - dy:.1f} V{bottom - dy:.1f} L{x0 + fw:.1f} {bottom:.1f} Z" '
+        f'fill="{MARK}" fill-opacity="0.7" stroke="{INK}" stroke-width="2" stroke-linejoin="round" />',
+        f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{fw:.1f}" height="{fh:.1f}" fill="{MARK}" stroke="{INK}" stroke-width="2" />',
+        _text(x0 + fw / 2, bottom + 22, f"{l} {unit} long", size=15, fill=ORANGE, bold=True),
+        _text(x0 + fw + dx / 2 + 8, bottom - dy / 2 + 6, f"{w} {unit} wide", size=15, anchor="start", fill=PURPLE, bold=True),
+        _text(x0 - 8, y0 + fh / 2 + 5, f"{h} {unit} tall" if h else "? tall", size=15, anchor="end", fill=COOL, bold=True),
+    ]
+    volume = f"volume = {hint['volume']} cubic {unit}" if not h else "volume = ?"
+    parts.append(_text(cx, bottom + 48, volume, size=16, display=True))
+    return parts
+
+
+def _cylinder_parts(hint, cx, top):
+    unit, r, h = hint["unit"], hint["r"], hint["h"]
+    rx, ry, H = 74, 18, 120
+    bottom = top + H
+    parts = [
+        f'<path d="M{cx - rx} {top} V{bottom} A{rx} {ry} 0 0 0 {cx + rx} {bottom} V{top}" fill="{COOL}" fill-opacity="0.18" '
+        f'stroke="{INK}" stroke-width="2" />',
+        f'<path d="M{cx - rx} {bottom} A{rx} {ry} 0 0 1 {cx + rx} {bottom}" fill="none" stroke="{INK}" stroke-width="1.5" '
+        f'stroke-dasharray="5 4" />',
+        f'<ellipse cx="{cx}" cy="{top}" rx="{rx}" ry="{ry}" fill="{MARK}" stroke="{INK}" stroke-width="2" />',
+    ]
+    across = 2 * rx if hint["given"] == "diameter" else rx
+    start = cx - rx if hint["given"] == "diameter" else cx
+    label = f"{2 * r if hint['given'] == 'diameter' else r} {unit}"
+    parts += [f'<path d="M{start} {top} H{start + across}" stroke="{PURPLE}" stroke-width="3" stroke-linecap="round" />',
+              f'<circle cx="{cx}" cy="{top}" r="3.5" fill="{PURPLE}" />',
+              _text(start + across / 2, top - ry - 8, label, size=16, fill=PURPLE, display=True),
+              f'<path d="M{cx + rx + 14} {top} V{bottom}" stroke="{COOL}" stroke-width="2.5" />',
+              f'<path d="M{cx + rx + 8} {top} H{cx + rx + 20} M{cx + rx + 8} {bottom} H{cx + rx + 20}" stroke="{COOL}" stroke-width="2.5" />',
+              _text(cx + rx + 26, top + H / 2 + 5, f"{h} {unit} tall", size=15, anchor="start", fill=COOL, bold=True),
+              _text(cx, top + H / 2 + 14, "volume = ?", size=15, bold=True)]
+    return parts
+
+
+def _shape_parts(hint, width):
+    """The shape with its measurements, and how far down it reaches."""
+    shape = hint["shape"]
+    if shape == "circle":
+        return _circle_parts(hint, width / 2, 126, 86), 224
+    if shape == "box":
+        return _box_parts(hint, width / 2, 196), 254
+    return _cylinder_parts(hint, width / 2 - 30, 50), 214
+
+
+def _shape_lines(hint, step):
+    """What the hint says: the formula first, then the numbers to multiply with a ? for the answer."""
+    from .geometry import number, PI
+    shape, ask, unit = hint["shape"], hint["ask"], hint["unit"]
+    if shape == "circle" and "around" in hint:
+        around = Fraction(hint["around"])
+        if step == 1:
+            lines = ["Circumference = π × diameter, so diameter = circumference ÷ π",
+                     f"Going around is a bit more than 3 diameters, so the diameter is a bit less than "
+                     f"{number(around)} ÷ 3."]
+        else:
+            lines = [f"{number(around)} ÷ 3.14 = ?",
+                     f"Tip: move both decimal points 2 places right first: {number(around * 100)} ÷ 314."]
+        if ask == "radius":
+            lines.append("Then the radius is half the diameter.")
+        return lines
+    if shape == "circle":
+        r = hint["r"]
+        if hint["given"] == "diameter":
+            radius = f"The radius is half the diameter: {2 * r} ÷ 2 = {r} {unit}."
+            diameter = f"The diameter is {2 * r} {unit}."
+        else:
+            radius = f"The radius is {r} {unit}."
+            diameter = f"The diameter is 2 × the radius: 2 × {r} = {2 * r} {unit}."
+        if ask == "area":
+            if step == 1:
+                return ["Area of a circle = π × radius × radius", radius,
+                        "A circle holds a bit more than 3 squares that are radius × radius."]
+            return [f"3.14 × {r} × {r} = ?", f"Do {r} × {r} = {r * r} first, then {r * r} × 3.14.",
+                    f"Area is in square {unit}."]
+        if step == 1:
+            return ["Circumference = π × diameter (the distance across, through the middle)", diameter,
+                    "Going around takes a bit more than 3 diameters."]
+        return [f"3.14 × {2 * r} = ?", f"Tip: 3 × {2 * r} = {6 * r}, then add 0.14 × {2 * r}."]
+    if shape == "box":
+        l, w = hint["l"], hint["w"]
+        if ask == "volume":
+            if step == 1:
+                return ["Volume = length × width × height",
+                        "It's how many 1-unit cubes fill the box: one bottom layer, stacked up."]
+            return [f"Bottom layer: {l} × {w} = {l * w} cubes", f"{hint['h']} layers: {l * w} × {hint['h']} = ?"]
+        if step == 1:
+            return ["Volume = length × width × height",
+                    f"Bottom layer: {l} × {w} = {l * w} cubes. The height is how many layers."]
+        return [f"How many layers of {l * w} cubes make {hint['volume']}?", f"{hint['volume']} ÷ {l * w} = ?"]
+    r, h = hint["r"], hint["h"]
+    radius = (f"The radius is half the diameter: {2 * r} ÷ 2 = {r} {unit}." if hint["given"] == "diameter"
+              else f"The radius is {r} {unit}.")
+    if step == 1:
+        return ["Volume of a cylinder = the circle on the bottom × the height",
+                "The circle's area = π × radius × radius", radius]
+    bottom = number(PI * r * r)
+    return [f"Bottom circle: 3.14 × {r} × {r} = {bottom} square {unit}",
+            f"Stack it {h} {unit} high: {bottom} × {h} = ?"]
+
+
+def shape_svg(hint, step: int = 0) -> str:
+    """Step 0 is the question's picture; hints 1 and 2 add the formula, then the numbers to multiply."""
+    width = 440 if step == 0 else 540
+    parts, bottom = _shape_parts(hint, width)
+    if step == 0:
+        return _svg(width, bottom + 12, parts)
+    caption, end = _captions(_shape_lines(hint, step), bottom + 30, width)
+    return _svg(width, end + 2, parts + caption)
+
+
 # ---------- WHICH PICTURE, AND HOW MANY STEPS ----------
 def hint_steps(hint) -> int:
     """How many hints a problem has; each one shows a bit more."""
@@ -925,7 +1179,8 @@ def hint_steps(hint) -> int:
         return max(1, len(balance.solve(hint["L"], hint["R"])) - 1)
     if kind == "fraction":
         return 2 if hint["d1"] != hint["d2"] else 1
-    return {"venn": 3, "percent": 2, "slope": 2, "intercept": 3, "proportion": 2, "unit": 2, "chain": 2}.get(kind, 1)
+    return {"venn": 3, "percent": 2, "slope": 2, "intercept": 3, "proportion": 2, "unit": 2, "chain": 2,
+            "percent_back": 2, "interest": 2, "shape": 2}.get(kind, 1)
 
 
 def build_svg(hint, step: int = 1) -> str:
@@ -940,7 +1195,11 @@ def build_svg(hint, step: int = 1) -> str:
         return factor_bins_svg(hint["a"], hint["b"], step, hint.get("goal"))
     if kind == "percent":
         return percent_bar_svg(hint["whole"], hint.get("pct"), hint.get("part"), hint.get("sign", 1), step,
-                               hint.get("note"))
+                               hint.get("note"), hint.get("money", True))
+    if kind == "percent_back":
+        return percent_back_svg(hint["paid"], hint["pct"], hint["sign"], step)
+    if kind == "interest":
+        return interest_svg(hint["p"], hint["r"], hint["t"], step)
     if kind == "scale":
         return balance_svg(hint["L"], hint["R"], step)
     if kind == "slope":
@@ -957,4 +1216,6 @@ def build_svg(hint, step: int = 1) -> str:
         return unit_hint_svg(hint, step)
     if kind == "chain":
         return chain_hint_svg(hint, step)
+    if kind == "shape":
+        return shape_svg(hint, step)
     return ""

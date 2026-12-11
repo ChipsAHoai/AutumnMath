@@ -516,6 +516,8 @@ class QuizProgressTests(unittest.TestCase):
         for _ in range(300):
             quiz = SimpleNamespace(clear_plot=lambda: None, follow_up_questions=[])
             percent.generate(quiz)
+            if quiz.hint['kind'] != 'percent':
+                continue  # working backwards and interest have their own test
             for step in (1, 2):
                 svg = visuals.build_svg(quiz.hint, step)
                 xml.dom.minidom.parseString(svg)
@@ -698,6 +700,95 @@ class QuizProgressTests(unittest.TestCase):
         quiz.check_answer()
         self.assertTrue(quiz.answer_pending)
 
+    def test_working_backwards_interest_and_percent_error(self):
+        import re
+        import xml.dom.minidom
+        from fractions import Fraction
+        import handlers.percent as percent
+        import handlers.visuals as visuals
+        for _ in range(300):
+            quiz = SimpleNamespace(clear_plot=lambda: None, follow_up_questions=[])
+            percent.working_backwards(quiz)
+            hint = quiz.hint
+            # The price she paid really is the original with the percent taken off or added on.
+            self.assertEqual(Fraction(quiz.solution) * (100 + hint['sign'] * hint['pct']) / 100, hint['paid'])
+            self.assertTrue(20 <= quiz.solution <= 200, quiz.question)
+            for step in (1, 2):
+                svg = visuals.build_svg(hint, step)
+                xml.dom.minidom.parseString(svg)
+                self.assertNotIn(percent.money(quiz.solution), svg)
+
+            quiz = SimpleNamespace(clear_plot=lambda: None, follow_up_questions=[])
+            percent.simple_interest(quiz)
+            p, r, t = quiz.hint['p'], quiz.hint['r'], quiz.hint['t']
+            self.assertEqual(quiz.solution, p * r * t / 100)
+            self.assertEqual(quiz.follow_up_questions[0]['solution'], p + quiz.solution)
+            for step in (1, 2):
+                texts = re.findall(r'>([^<]+)</text>', visuals.build_svg(quiz.hint, step))
+                for answer in (quiz.solution, p + quiz.solution):
+                    self.assertFalse([x for x in texts if x.endswith(f'= {percent.money(answer)}')], texts)
+
+            quiz = SimpleNamespace(clear_plot=lambda: None, follow_up_questions=[])
+            percent.percent_error(quiz)
+            hint = quiz.hint
+            self.assertEqual(Fraction(hint['part'] * 100, hint['whole']), quiz.solution)
+            for step in (1, 2):
+                svg = visuals.build_svg(hint, step)
+                xml.dom.minidom.parseString(svg)
+                self.assertNotIn(f'{quiz.solution}%<', svg)
+                if not hint['money']:
+                    self.assertNotIn('$', svg)
+
+    def test_minus_x_equations_balance_and_cancel_with_an_add(self):
+        import xml.dom.minidom
+        import handlers.balance as balance
+        import handlers.hard_alg as hard_alg
+        import handlers.visuals as visuals
+        with patch.object(hard_alg.random, 'choices', return_value=['b-ax=cx+d']):
+            for _ in range(200):
+                quiz = SimpleNamespace(clear_plot=lambda: None)
+                hard_alg.generate(quiz)
+                left, right = quiz.hint['L'], quiz.hint['R']
+                self.assertEqual(balance.evaluate(left, quiz.solution), balance.evaluate(right, quiz.solution))
+                states = balance.solve(left, right)
+                self.assertTrue(states[1]['move'].startswith('Add '), states[1]['move'])
+                last = states[-1]
+                self.assertIn({'t': 'x', 'n': 1}, last['L'] + last['R'])  # it ends at x = answer
+                for step in range(1, visuals.hint_steps(quiz.hint) + 1):
+                    xml.dom.minidom.parseString(visuals.build_svg(quiz.hint, step))
+        self.assertEqual(balance.eq_text([balance.K(7), balance.X(-3)], [balance.X(2), balance.K(-8)]),
+                         '7 − 3x = 2x − 8')
+
+    def test_circles_and_volume(self):
+        import re
+        import xml.dom.minidom
+        from fractions import Fraction
+        import handlers.geometry as geometry
+        import handlers.visuals as visuals
+        asks = set()
+        for _ in range(1000):
+            quiz = SimpleNamespace(clear_plot=lambda: None)
+            geometry.generate(quiz)
+            hint = quiz.hint
+            asks.add((hint['shape'], hint['ask']))
+            self.assertLessEqual(len(answer_digits := geometry.number(quiz.solution).partition('.')[2]), 2, quiz.question)
+            self.assertNotIn('in in?', quiz.question)
+            xml.dom.minidom.parseString(quiz.question_svg)
+            answer = geometry.number(quiz.solution)
+            for step in (1, 2):
+                svg = visuals.build_svg(hint, step)
+                xml.dom.minidom.parseString(svg)
+                texts = re.findall(r'>([^<]+)</text>', svg)
+                self.assertFalse([t for t in texts if re.search(rf'= {re.escape(answer)}( |$)', t)], (quiz.question, texts))
+        self.assertEqual(asks, {('circle', 'area'), ('circle', 'circumference'), ('circle', 'diameter'),
+                                ('circle', 'radius'), ('box', 'volume'), ('box', 'height'), ('cylinder', 'volume')})
+        quiz = self.quiz(ops=['geometry'])
+        quiz.start()
+        quiz.solution = Fraction('1130.4')
+        quiz.input_text = '1,130.4'
+        quiz.check_answer()
+        self.assertTrue(quiz.answer_pending)
+
     def test_chain_conversions_use_three_facts_and_hints_hide_the_answer(self):
         import xml.dom.minidom
         from fractions import Fraction
@@ -735,6 +826,140 @@ class QuizProgressTests(unittest.TestCase):
         quiz.input_text = '172,800'
         quiz.check_answer()
         self.assertTrue(quiz.answer_pending)
+
+    def story_quiz(self):
+        quiz = MathQuizGame(total_problems=15, allowed_ops=['*'], name='test', story=True)
+        quiz.end_card = SimpleNamespace(visible=False)
+        quiz.end_title_label, quiz.end_avatar_label, quiz.end_stars_label = Mock(), Mock(), Mock()
+        quiz.end_details_label, quiz.end_message_label = Mock(), Mock()
+        return quiz
+
+    def test_story_voyage_plays_to_the_end(self):
+        import json
+        import random
+        import pirates
+        rng = random.Random(3)
+        seen_lucky = seen_detour = 0
+        for _ in range(300):
+            voyage = pirates.new_voyage('pip', rng)
+            self.assertEqual((voyage['phase'], len(voyage['paths'])), ('choose', 2))
+            for _ in range(500):
+                if voyage['phase'] == 'done':
+                    break
+                if voyage['phase'] == 'choose':
+                    pos = voyage['pos']
+                    lucky = voyage['paths'][0]['lucky']
+                    needs_problem = pirates.choose(voyage, 0, rng)
+                    if lucky:  # a lucky route passes a stop with no problem
+                        seen_lucky += 1
+                        self.assertEqual(voyage['pos'], pos + 1)
+                    else:
+                        self.assertTrue(needs_problem)
+                    continue
+                if rng.random() < 0.25:
+                    length, boss_hp = voyage['length'], voyage['boss_hp']
+                    pirates.missed(voyage, rng)
+                    if voyage['phase'] == 'boss':
+                        self.assertEqual(voyage['boss_hp'], min(boss_hp + 1, pirates.BOSS_MAX_HP))
+                    else:  # a miss adds a detour stop
+                        seen_detour += 1
+                        self.assertEqual(voyage['length'], length + 1)
+                else:
+                    pirates.solved(voyage, rng)
+                self.assertNotIn('{', voyage['tale'])
+                json.dumps(voyage)  # saves with the rest of the quiz
+            self.assertTrue(voyage['won'])
+        self.assertTrue(seen_lucky and seen_detour)
+        self.assertTrue(30 < seen_lucky < 1000)
+
+    def test_story_mode_picks_a_route_then_answers_until_right(self):
+        import pirates
+        quiz = self.story_quiz()
+        quiz.start()
+        # The voyage opens with two routes and no problem yet; answers are ignored until she picks.
+        self.assertTrue(quiz.choosing)
+        self.assertEqual(quiz.question, '')
+        quiz.input_text = '1'
+        quiz.check_answer()
+        self.assertFalse(quiz.answer_pending)
+        quiz.voyage['paths'][0]['lucky'] = False
+        quiz.choose_route(0)
+        self.assertFalse(quiz.choosing)
+        self.assertTrue(quiz.question)
+        question, solution, length = quiz.question, quiz.solution, quiz.voyage['length']
+        # A miss keeps the same problem, makes the trouble worse and adds a detour.
+        quiz.input_text = str(solution + 1)
+        quiz.check_answer()
+        self.assertEqual((quiz.question, quiz.solution), (question, solution))
+        self.assertEqual(quiz.voyage['length'], length + 1)
+        self.assertEqual((quiz.life, quiz.wrong), (8, 1))
+        # A refresh keeps the same story and problem.
+        restored = self.story_quiz()
+        restored.restore_progress(copy.deepcopy(self.storage['test']))
+        self.assertEqual((restored.question, restored.voyage), (question, quiz.voyage))
+        self.answer_correctly(restored)
+        restored.advance_problem()
+        self.assertTrue(restored.choosing)
+        self.assertEqual(restored.voyage['pos'], 1)
+        # A refresh between stops keeps the routes on offer.
+        again = self.story_quiz()
+        again.restore_progress(copy.deepcopy(self.storage['test']))
+        self.assertTrue(again.choosing)
+        self.assertEqual(again.voyage['paths'], restored.voyage['paths'])
+        # Saves from before story mode start a new voyage instead of failing.
+        old = copy.deepcopy(self.storage['test'])
+        old.pop('voyage')
+        with self.assertRaises(ValueError):
+            self.story_quiz().restore_progress(old)
+        # A decimal answer (like 8.0 grams) survives a refresh instead of wiping the voyage.
+        decimal = copy.deepcopy(self.storage['test'])
+        decimal.update(solution='8.0', voyage=restored.voyage | {'phase': 'boss'})
+        back = self.story_quiz()
+        back.restore_progress(decimal)
+        self.assertEqual(back.solution, 8.0)
+        back.input_text = '8'
+        back.check_answer()
+        self.assertTrue(back.answer_pending)
+
+    def test_story_mode_beats_the_boss_and_counts_a_win(self):
+        import notify
+        quiz = self.story_quiz()
+        quiz.start()
+        sent = []
+        with patch.object(notify, 'send_in_background', side_effect=lambda subject, body: sent.append(subject)), \
+                patch.object(os, 'makedirs'), patch('builtins.open', create=True):
+            for _ in range(200):
+                if not quiz.in_play:
+                    break
+                if quiz.choosing:
+                    quiz.choose_route(0)
+                    continue
+                self.answer_correctly(quiz)
+                quiz.advance_problem()
+        self.assertEqual(quiz.voyage['phase'], 'done')
+        self.assertTrue(quiz.voyage['won'])
+        self.assertEqual(quiz.defeated, 15 - quiz.voyage['lucky'])  # 12 stops and 3 boss hits, less lucky skips
+        self.assertEqual(json.loads(self.stats_path.read_text())['test']['wins'], 1)
+        self.assertEqual(len(sent), 1)
+        self.assertIn('pirate voyage', sent[0])
+        self.assertTrue(quiz.end_card.visible)
+        self.assertNotIn('test', self.storage)  # a finished voyage clears the save
+
+    def test_story_mode_out_of_hearts_ends_the_voyage(self):
+        import notify
+        quiz = self.story_quiz()
+        quiz.start()
+        quiz.voyage['paths'][0]['lucky'] = False
+        quiz.choose_route(0)
+        with patch.object(notify, 'send_in_background'), patch.object(os, 'makedirs'), \
+                patch('builtins.open', create=True):
+            for _ in range(5):
+                quiz.input_text = str(quiz.solution + 1)
+                quiz.check_answer()
+        self.assertEqual(quiz.life, 0)
+        self.assertEqual((quiz.voyage['phase'], quiz.voyage['won']), ('done', False))
+        self.assertTrue(quiz.voyage['tale'].startswith('Out of hearts.'))
+        self.assertEqual(json.loads(self.stats_path.read_text())['test']['games_over'], 1)
 
     def test_times_table_practice(self):
         quiz = MathQuizGame(total_problems=200, allowed_ops=['*'], name='test',

@@ -53,15 +53,52 @@ CHANGE_STORIES = (
 )
 
 
+# (story, +1 if the percent was added on / -1 if it came off, percents) for finding the price before the change.
+BACKWARD_STORIES = (
+    ("After {pct}% off, a jacket costs {paid}. What was the original price?", -1, (10, 20, 25, 30, 40, 50, 60, 75)),
+    ("A video game is on sale for {pct}% off. The sale price is {paid}. What was the price before the sale?", -1,
+     (10, 20, 25, 40, 50)),
+    ("Autumn's dinner bill came to {paid} after a {pct}% tip. How much was the bill before the tip?", 1, (10, 20, 25)),
+    ("With {pct}% sales tax, Autumn paid {paid} for a pair of headphones. What was the price before tax?", 1, (10,)),
+    ("A store marks up a lamp by {pct}% and sells it for {paid}. How much did the store pay for the lamp?", 1, (25, 50)),
+)
+
+# (story, what the interest is, question for the interest, question for the total)
+INTEREST_STORIES = (
+    ("Autumn puts {p} in a savings account that pays {r}% simple interest each year.",
+     "How much interest does she earn in {t} years?", "How much is in the account after {t} years?"),
+    ("Autumn's family borrows {p} at {r}% simple interest per year for {t} years.",
+     "How much interest do they pay?", "How much do they pay back in all?"),
+    ("Grandma buys a {p} savings bond that pays {r}% simple interest per year.",
+     "How much interest does it earn in {t} years?", "What is the bond worth after {t} years?"),
+)
+
+# (story, unit for the hint: "$" for money, "" for counts) for percent error; real amounts are multiples of 20.
+ERROR_STORIES = (
+    ("Autumn guessed there were {guess} jellybeans in the jar. There were really {actual}. "
+     "What is her percent error?", ""),
+    ("Autumn guessed her desk was {guess} cm long. She measured it, and it is really {actual} cm long. "
+     "What is her percent error?", ""),
+    ("Autumn estimated the groceries would cost {guess}. The real bill was {actual}. "
+     "What is her percent error?", "$"),
+)
+
+
 def generate(quiz):
-    # Weighted toward the two-step and percent-change problems.
+    # Weighted toward working backwards, the trickiest one, and the two-step problems.
     roll = random.random()
-    if roll < 0.15:
+    if roll < 0.12:
         find_percent(quiz)
-    elif roll < 0.40:
+    elif roll < 0.22:
+        percent_error(quiz)
+    elif roll < 0.36:
         percent_change(quiz)
-    elif roll < 0.70:
+    elif roll < 0.52:
         sale_then_tax(quiz)
+    elif roll < 0.72:
+        working_backwards(quiz)
+    elif roll < 0.86:
+        simple_interest(quiz)
     else:
         find_part(quiz)
     quiz.clear_plot()
@@ -127,3 +164,46 @@ def percent_change(quiz):
     quiz.hint = {"kind": "percent", "whole": old, "part": change,
                  "note": f"First the change: {money(later)} − {money(earlier)} = {money(change)}. "
                          f"Compare it with the old price, {money(old)}."}
+
+
+def working_backwards(quiz):
+    """The price after a sale or tip is known; find the price before. The trap is taking the percent of the new price."""
+    story, sign, percents = random.choice(BACKWARD_STORIES)
+    pct = random.choice(percents)
+    share = 100 + sign * pct  # the known price is this percent of the original
+    box = next(b for b in (50, 25, 10) if share % b == 0)  # cut the original into boxes of this percent
+    per_box = random.randint(max(2, box // 5), 2 * box)  # dollars in one box; keeps the original from $20 to $200
+    original, paid = per_box * 100 // box, per_box * share // box
+    quiz.question = f"{story.format(pct=pct, paid=money(paid))} {DOLLARS}"
+    quiz.solution = original
+    quiz.hint = {"kind": "percent_back", "paid": paid, "pct": pct, "sign": sign}
+
+
+def simple_interest(quiz):
+    """Simple interest: the same amount every year, r% of the starting money. Then the total."""
+    story, ask_interest, ask_total = random.choice(INTEREST_STORIES)
+    p, r, t = 100 * random.randint(2, 10), random.choice((2, 3, 4, 5, 6, 8)), random.randint(2, 5)
+    interest = p * r * t // 100
+    setup = story.format(p=money(p), r=r, t=t)
+    quiz.question = f"{setup} {ask_interest.format(t=t)} {DOLLARS}"
+    quiz.solution = interest
+    quiz.hint = {"kind": "interest", "p": p, "r": r, "t": t}
+    quiz.follow_up_questions = [{
+        "question": f"{setup} The interest is {money(interest)}. {ask_total.format(t=t)} {DOLLARS}",
+        "solution": p + interest,
+    }]
+
+
+def percent_error(quiz):
+    """How far off a guess was, as a percent of the real amount."""
+    story, unit = random.choice(ERROR_STORIES)
+    actual, pct = 20 * random.randint(2, 10), random.choice((5, 10, 15, 20, 25, 30))
+    off = actual * pct // 100
+    guess = actual + random.choice((-1, 1)) * off
+    shown = money if unit == "$" else str
+    quiz.question = f"{story.format(guess=shown(guess), actual=shown(actual))} {PERCENT}"
+    quiz.solution = pct
+    high, low = max(guess, actual), min(guess, actual)
+    quiz.hint = {"kind": "percent", "whole": actual, "part": off, "money": unit == "$",
+                 "note": f"First how far off: {shown(high)} − {shown(low)} = {shown(off)}. "
+                         f"Compare it with the real amount, {shown(actual)}, not the guess."}

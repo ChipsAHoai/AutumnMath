@@ -174,6 +174,19 @@ input[type="range"] { width: 100%; accent-color: var(--cool); }
 .fb.bad { color: var(--strike); }
 
 
+/* steps 5 to 7 */
+.stepper { display: grid; gap: 14px; }
+.stepper .steps p b { color: var(--cool); }
+.backbar .box { color: var(--on-mark); background: var(--mark); font-size: .75rem; }
+.backbar .box.gone { background: repeating-linear-gradient(45deg, var(--strike) 0 5px, transparent 5px 11px); color: var(--ink); }
+.backbar .box.extra { background: var(--tax); color: var(--surface); }
+.years { display: flex; flex-wrap: wrap; gap: 6px; }
+.years span {
+  flex: 1 1 70px; text-align: center; border-radius: 10px; padding: 8px 6px; font-size: .85rem;
+  border: 2px solid var(--tax); background: color-mix(in srgb, var(--tax) 18%, transparent);
+}
+.years .start { flex: 1.4 1 100px; border-color: var(--ink); background: var(--mark); color: var(--on-mark); }
+
 @media (max-width: 600px) {
   .hundred { grid-template-columns: minmax(0, 1fr); }
   .grid100 { max-width: 320px; }
@@ -214,9 +227,9 @@ h1 .hl {
 <body>
 <div class="wrap">
   <header style="display:grid;gap:12px">
-    <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html" aria-current="page">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html">Equations</a><a href="slope.html">Slope</a></nav>
+    <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html" aria-current="page">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html">Equations</a><a href="slope.html">Slope</a><a href="geometry.html">Circles & Volume</a></nav>
     <h1>Seeing <span class="pct">Percents</span></h1>
-    <p class="lede">Four short steps. Each one turns a percent into a picture: a square of 100, then a money bar cut into equal boxes. Do them together, in order, with Autumn moving the sliders.</p>
+    <p class="lede">Seven short steps. Each one turns a percent into a picture: a square of 100, then a money bar cut into equal boxes. Do them together, in order, with Autumn moving the sliders. Steps 5 to 7 are the harder kinds: working backwards, interest, and percent error.</p>
   </header>
 
   <details class="note"><summary>For grown-ups: Why percents are tricky</summary>
@@ -319,6 +332,36 @@ h1 .hl {
       <button id="s4new">New problem</button>
       <span class="fb" id="s4fb" aria-live="polite"></span>
     </div>
+  </section>
+
+  <!-- Step 5 -->
+  <section class="bench" aria-labelledby="s5">
+    <header>
+      <span class="eyebrow">Step 5</span>
+      <h2 id="s5">Working backwards to the original price</h2>
+      <p class="say">"After 20% off, a jacket costs $48. What was the original price?" The trap is adding 20% of $48. But the 20% was of the <em>original</em> price, not $48. Instead: $48 is 80% of the original. Cut the original into boxes of 10%: 8 boxes are $48.</p>
+    </header>
+    <div class="stepper" id="s5box"></div>
+  </section>
+
+  <!-- Step 6 -->
+  <section class="bench" aria-labelledby="s6">
+    <header>
+      <span class="eyebrow">Step 6</span>
+      <h2 id="s6">Simple interest: the same amount every year</h2>
+      <p class="say">With simple interest, every year adds the same piece: the rate times the money you started with. So interest = starting money × rate × years (I = P × r × t). Then add it to the start for the total.</p>
+    </header>
+    <div class="stepper" id="s6box"></div>
+  </section>
+
+  <!-- Step 7 -->
+  <section class="bench" aria-labelledby="s7">
+    <header>
+      <span class="eyebrow">Step 7</span>
+      <h2 id="s7">Percent error: how far off, out of the real amount</h2>
+      <p class="say">First find how far off the guess was. Then ask "what percent of the <em>real</em> amount is that?", the same way as step 4. Always compare with the real amount, not the guess.</p>
+    </header>
+    <div class="stepper" id="s7box"></div>
   </section>
 </div>
 
@@ -512,6 +555,103 @@ $("s4check").onclick = () => {
 };
 $("s4guess").addEventListener("keydown", (e) => { if (e.key === "Enter") $("s4check").click(); });
 newProblem();
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
+/* Steps 5 to 7: a story, steps shown one at a time, and a guess box. Same kinds as handlers/percent.py. */
+function stepper(host, make) {
+  let p, step;
+  host.innerHTML = `<p class="story"></p><div class="pic"></div><div class="steps"></div>
+    <div class="guess"><input inputmode="decimal" placeholder="?" aria-label="Your answer">
+    <button data-act="check">Check</button><button class="primary" data-act="next">Show next step</button>
+    <button data-act="new">New problem</button><span class="fb" aria-live="polite"></span></div>`;
+  const q = (sel) => host.querySelector(sel);
+  function render() {
+    q(".story").textContent = p.text;
+    q(".pic").innerHTML = p.pic ? p.pic(step) : "";
+    q(".steps").innerHTML = p.steps.slice(0, step).map((t) => `<p>${t}</p>`).join("");
+    q('[data-act="next"]').disabled = step >= p.steps.length;
+  }
+  function fresh() { p = make(); step = 0; q("input").value = ""; q(".fb").textContent = ""; render(); }
+  host.onclick = (e) => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "next") { step = Math.min(step + 1, p.steps.length); render(); }
+    if (act === "new") fresh();
+    if (act === "check") {
+      const g = parseFloat(q("input").value.replace(/[$,%]/g, "")), fb = q(".fb");
+      if (Number.isNaN(g)) { fb.textContent = "Type a number."; fb.className = "fb bad"; }
+      else if (Math.abs(g - p.answer) < 1e-9) { fb.textContent = `Yes! ${p.shown}`; fb.className = "fb good"; step = p.steps.length; render(); }
+      else { fb.textContent = "Not yet. Try the next step."; fb.className = "fb bad"; }
+    }
+  };
+  q("input").addEventListener("keydown", (e) => { if (e.key === "Enter") q('[data-act="check"]').click(); });
+  fresh();
+}
+
+const BACKWARDS = [
+  { story: (pct, paid) => `After ${pct}% off, a jacket costs ${paid}. What was the original price?`, sign: -1, pcts: [10, 20, 25, 30, 40, 50, 75] },
+  { story: (pct, paid) => `Autumn's dinner bill came to ${paid} after a ${pct}% tip. How much was the bill before the tip?`, sign: 1, pcts: [10, 20, 25] },
+  { story: (pct, paid) => `A store marks up a lamp by ${pct}% and sells it for ${paid}. How much did the store pay for it?`, sign: 1, pcts: [25, 50] },
+];
+stepper($("s5box"), () => {
+  const kind = pick(BACKWARDS), pct = pick(kind.pcts), share = 100 + kind.sign * pct;
+  const box = [50, 25, 10].find((b) => share % b === 0);
+  const perBox = Math.max(2, Math.floor(box / 5)) + Math.floor(Math.random() * (2 * box - Math.max(2, Math.floor(box / 5)) + 1));
+  const original = (perBox * 100) / box, paid = (perBox * share) / box, n = share / box, all = 100 / box;
+  // The bar: the original cut into boxes; what was paid is outlined.
+  const pic = (step) => {
+    const total = Math.max(100, share), boxes = total / box;
+    let cells = "";
+    for (let i = 0; i < boxes; i++) {
+      const start = i * box, off = kind.sign < 0 && start < pct, extra = start >= 100;
+      cells += `<div class="box${off ? " gone" : ""}${extra ? " extra" : ""}" style="flex:${box}">${step >= 2 ? money(perBox) : ""}</div>`;
+    }
+    return `<div class="bar backbar">${cells}</div>
+      <div class="legend"><span><i class="sw pay"></i>100% = the original (?)</span>
+      ${kind.sign < 0 ? `<span><i class="sw off"></i>${pct}% off</span>` : `<span><i class="sw tax"></i>+${pct}%</span>`}</div>`;
+  };
+  return {
+    text: kind.story(pct, money(paid)), answer: original, shown: money(original), pic,
+    steps: [
+      kind.sign < 0 ? `${money(paid)} is what's left: 100% − ${pct}% = <b>${share}%</b> of the original.`
+                    : `${money(paid)} already has the ${pct}% in it: 100% + ${pct}% = <b>${share}%</b> of the price before.`,
+      n > 1 ? `Boxes of ${box}%: ${share}% is ${n} boxes. 1 box = ${money(paid)} ÷ ${n} = <b>${money(perBox)}</b>`
+            : `${share}% is 1 box of ${box}%, so 1 box = <b>${money(perBox)}</b>`,
+      `100% is ${all} boxes: ${all} × ${money(perBox)} = <b>${money(original)}</b>. Check: ${kind.sign < 0 ? "take" : "add"} ${pct}% of ${money(original)} ${kind.sign < 0 ? "off" : "on"} and you get ${money(paid)} ✓`,
+    ],
+  };
+});
+
+stepper($("s6box"), () => {
+  const P = 100 * rnd(2, 10), r = pick([2, 3, 4, 5, 6, 8]), t = rnd(2, 5), each = (P * r) / 100;
+  const pic = (step) => `<div class="years"><span class="start">Start<br><b>${money(P)}</b></span>${
+    Array.from({ length: t }, (_, i) => `<span>Year ${i + 1}<br><b>+${step >= 1 ? money(each) : `${r}%`}</b></span>`).join("")}</div>`;
+  return {
+    text: `Autumn puts ${money(P)} in a savings account that pays ${r}% simple interest each year. How much interest does she earn in ${t} years?`,
+    answer: each * t, shown: money(each * t), pic,
+    steps: [
+      `Each year: ${r}% of ${money(P)}. 1% is ${money(P / 100)}, so ${r}% is <b>${money(each)}</b>.`,
+      `${t} years, the same each year: ${t} × ${money(each)} = <b>${money(each * t)}</b>`,
+      `The total in the account: ${money(P)} + ${money(each * t)} = <b>${money(P + each * t)}</b>. (That's the app's second question.)`,
+    ],
+  };
+});
+
+const GUESSES = [
+  (g, a) => `Autumn guessed there were ${g} jellybeans in the jar. There were really ${a}. What is her percent error?`,
+  (g, a) => `Autumn guessed her desk was ${g} cm long. It is really ${a} cm long. What is her percent error?`,
+];
+stepper($("s7box"), () => {
+  const actual = 20 * rnd(2, 10), pct = pick([5, 10, 15, 20, 25, 30]), off = (actual * pct) / 100;
+  const guess = actual + pick([-1, 1]) * off;
+  return {
+    text: pick(GUESSES)(guess, actual), answer: pct, shown: `${pct}%`,
+    steps: [
+      `How far off: ${Math.max(guess, actual)} − ${Math.min(guess, actual)} = <b>${off}</b>`,
+      `Compare with the real amount, ${actual}: 1% of ${actual} is ${actual / 100}.`,
+      `${off} ÷ ${actual / 100} = <b>${pct}</b>, so the percent error is ${pct}%.`,
+    ],
+  };
+});
 </script>
 <script>
 // Show every fraction like 5/6 as a stacked fraction, including ones the page writes later.

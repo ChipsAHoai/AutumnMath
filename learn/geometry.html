@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circles & Volume</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: one narrow column on graph paper; each step is a lab bench with a picture on top and words underneath. */
+:root {
+  --paper: #f8fafd;
+  --gridline: #e2e9f3;
+  --surface: #ffffff;
+  --ink: #1b2737;
+  --muted: #5b6a7e;
+  --line: #cfd9e6;
+  --mark: #ffc83d;
+  --mark-soft: #fff1c4;
+  --on-mark: #1b2737;
+  --cool: #1d6a86;
+  --cool-soft: #e3f1f6;
+  --strike: #c8394d;
+  --tax: #2f8a57;
+  --orange: #d9681a;
+  --purple: #7650d0;
+  --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #10161f; --gridline: #1a2331; --surface: #172131; --ink: #e8eef6; --muted: #9babbf;
+    --line: #2d3a4d; --mark: #f0b429; --mark-soft: #3d3215; --cool: #62b6d6; --cool-soft: #16303b;
+    --strike: #f07082; --tax: #6cc596; --orange: #f39a52; --purple: #a88bf0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10161f; --gridline: #1a2331; --surface: #172131; --ink: #e8eef6; --muted: #9babbf;
+  --line: #2d3a4d; --mark: #f0b429; --mark-soft: #3d3215; --cool: #62b6d6; --cool-soft: #16303b;
+  --strike: #f07082; --tax: #6cc596; --orange: #f39a52; --purple: #a88bf0; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--gridline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gridline) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  font: 17px/1.55 var(--body);
+}
+.wrap {
+  max-width: 760px; margin: 0 auto;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px;
+}
+h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 7vw, 3.4rem); }
+h1 .pct { background: linear-gradient(transparent 55%, var(--mark) 55%); padding: 0 .1em; }
+h2 { font-size: 1.6rem; }
+p { margin: 0; }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 60ch; }
+.eyebrow { font: 700 .78rem/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--cool); }
+
+.note {
+  background: var(--cool-soft); border-radius: 14px; padding: 20px 22px;
+  display: grid; gap: 10px;
+}
+.note h3 { margin: 0; font: 700 1.05rem var(--body); }
+.note ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+
+.bench {
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px;
+  padding: 24px; display: grid; gap: 18px;
+}
+.bench header { display: grid; gap: 6px; }
+.bench .say { max-width: 62ch; }
+
+/* step 1: hundred grid */
+.hundred { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; align-items: center; }
+.grid100 {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+  aspect-ratio: 1; max-width: 100%;
+}
+.cell { border-radius: 3px; background: var(--paper); border: 1px solid var(--line); transition: background .15s; }
+.cell.on { background: var(--mark); border-color: var(--mark); }
+.readout { display: grid; gap: 12px; }
+.big { font: 800 4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.same { display: flex; flex-wrap: wrap; gap: 8px; }
+.same span {
+  border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 12px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+button, .chip {
+  font: 700 .95rem var(--body); color: var(--ink); background: var(--surface);
+  border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer;
+}
+button:hover { border-color: var(--cool); }
+button[aria-pressed="true"] { background: var(--cool); border-color: var(--cool); color: var(--surface); }
+button.primary { background: var(--cool); border-color: var(--cool); color: var(--surface); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+
+.slider { display: grid; gap: 6px; }
+.slider label { font-weight: 700; display: flex; justify-content: space-between; gap: 12px; }
+.slider output { font-variant-numeric: tabular-nums; color: var(--cool); }
+input[type="range"] { width: 100%; accent-color: var(--cool); }
+
+/* money bars */
+.bar {
+  position: relative; height: 64px; border-radius: 10px; overflow: hidden;
+  border: 2px solid var(--ink); background: var(--surface);
+  display: flex;
+}
+.bar .box {
+  flex: 1; border-right: 1.5px dashed var(--line); position: relative; z-index: 1;
+  display: grid; place-items: end center; padding-bottom: 6px;
+  font: 700 .8rem var(--body); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.bar .box:last-child { border-right: 0; }
+.bar .box.on { color: var(--on-mark); }
+.bar .fill {
+  position: absolute; inset: 0 auto 0 0; background: var(--mark); transition: width .25s;
+}
+.ticks { position: relative; height: 22px; font: 700 .8rem var(--body); color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+.whole-label { font: 700 1rem var(--body); display: flex; justify-content: space-between; }
+
+.work {
+  background: var(--paper); border-radius: 12px; padding: 14px 16px;
+  display: grid; gap: 6px; font-variant-numeric: tabular-nums;
+}
+.work b { color: var(--cool); }
+.answer { font: 800 1.5rem var(--display); }
+
+/* sale / tax */
+.track { position: relative; height: 64px; display: flex; }
+.seg { height: 100%; transition: width .25s; }
+.seg.pay { background: var(--mark); border: 2px solid var(--ink); }
+.seg.off {
+  background: repeating-linear-gradient(45deg, var(--strike) 0 5px, transparent 5px 11px);
+  border: 2px solid var(--strike); border-right: 0;
+}
+.seg.tax { background: var(--tax); border: 2px solid var(--ink); border-left: 0; }
+.seg.pay.first { border-radius: 10px 0 0 10px; }
+.seg.off { border-radius: 10px 0 0 10px; }
+.seg.pay.last, .seg.tax { border-radius: 0 10px 10px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.sw { width: 18px; height: 18px; border-radius: 4px; border: 2px solid var(--ink); flex: none; }
+.sw.pay { background: var(--mark); }
+.sw.off { border-color: var(--strike); background: repeating-linear-gradient(45deg, var(--strike) 0 3px, transparent 3px 6px); }
+.sw.tax { background: var(--tax); }
+
+/* find the percent */
+.story { font-size: 1.15rem; font-weight: 700; max-width: 56ch; }
+.bar.twenty .box { font-size: .7rem; place-items: center; color: var(--ink); }
+.bar.twenty.hide-boxes .box { border-right-color: transparent; }
+.steps { display: grid; gap: 8px; }
+.steps p { padding-left: 14px; border-left: 3px solid var(--mark); }
+.steps p[hidden] { display: none; }
+.guess { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.guess input {
+  width: 6.5em; font: 700 1.05rem var(--body); padding: 8px 10px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.fb { font-weight: 700; }
+.fb.good { color: var(--tax); }
+.fb.bad { color: var(--strike); }
+
+
+@media (max-width: 600px) {
+  .hundred { grid-template-columns: minmax(0, 1fr); }
+  .grid100 { max-width: 320px; }
+  .bench { padding: 18px; }
+  .big { font-size: 3.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* Page basics (the mocks got these from the artifact viewer). */
+body { margin: 0; }
+[hidden] { display: none !important; }
+.topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.topics a {
+  font: 700 .9rem var(--body); color: var(--ink); text-decoration: none;
+  border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--surface);
+}
+.topics a[aria-current="page"] { background: var(--cool); border-color: var(--cool); color: var(--surface); }
+details.note summary { font-weight: 700; cursor: pointer; }
+details.note[open] summary { margin-bottom: 4px; }
+/* Same title highlight as the app: an underline pulled up behind the letters (a background sits below Baloo's descent). */
+h1 .hl {
+  background: none; padding: 0;
+  text-decoration: underline; text-decoration-color: var(--mark); text-decoration-thickness: .38em;
+  text-underline-offset: -.28em; text-decoration-skip-ink: none;
+}
+/* 5/6 drawn as 5 over a bar over 6 (see the script at the end of the page). */
+.frac {
+  display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle;
+  line-height: 1; font-size: .85em; margin: 0 .12em; font-variant-numeric: tabular-nums;
+}
+.frac > span:first-child { border-bottom: .09em solid currentColor; padding: 0 .12em .08em; }
+.frac > span:last-child { padding-top: .08em; }
+
+/* shapes */
+.fig { width: 100%; height: auto; display: block; }
+.fig .lab { font: 800 18px var(--display); fill: var(--ink); text-anchor: middle; }
+.fig .lab.small { font-size: 14px; }
+.fig .lab[text-anchor="start"] { text-anchor: start; }
+.fig .purple { fill: var(--purple); }
+.fig .orange { fill: var(--orange); }
+.fig .cool { fill: var(--cool); }
+.fig .ring { fill: none; stroke: var(--orange); stroke-width: 5; }
+.fig .across { stroke: var(--purple); stroke-width: 4; stroke-linecap: round; }
+.fig .around { stroke: var(--orange); stroke-width: 6; stroke-linecap: round; }
+.fig .tall { stroke: var(--cool); stroke-width: 3; }
+.fig .fill-mark { fill: var(--mark-soft); stroke: var(--ink); stroke-width: 2; }
+.fig .dashed { stroke-dasharray: 6 5; }
+.fig .square { fill: var(--mark); fill-opacity: .85; stroke: var(--ink); stroke-width: 2; }
+.fig .cube { fill: var(--mark-soft); stroke: var(--ink); stroke-width: 1.2; }
+.fig .cube.low { fill: var(--mark); }
+.fig .cube.top { fill: var(--surface); }
+.fig .cube.side { fill: var(--line); }
+.fig .cube.side.low { fill: var(--mark); fill-opacity: .7; }
+.fig .can { fill: var(--cool-soft); stroke: var(--ink); stroke-width: 2; }
+.fig .lid { fill: var(--mark); stroke: var(--ink); stroke-width: 2; }
+.sliders3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:12px">
+    <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html">Equations</a><a href="slope.html">Slope</a><a href="geometry.html" aria-current="page">Circles & Volume</a></nav>
+    <h1>Circles &amp; <span class="pct">Volume</span></h1>
+    <p class="lede">Five short steps. First where π comes from, then a circle's area, then how much a box or a can holds, and last how to work backwards.</p>
+  </header>
+
+  <details class="note"><summary>For grown-ups: What to watch for</summary>
+    <ul>
+      <li><strong>Radius or diameter?</strong> The radius goes from the middle to the edge; the diameter goes all the way across. Most mistakes are using the wrong one. The app gives one or the other on purpose.</li>
+      <li><strong>π ≈ 3.14 in the app.</strong> Answers are exact with 3.14, so 3.14 × 5 × 5 = 78.5, not 78.54.</li>
+      <li><strong>Volume is counting cubes.</strong> Length × width is one layer on the bottom; the height says how many layers.</li>
+    </ul>
+  </details>
+
+  <!-- Step 1 -->
+  <section class="bench" aria-labelledby="s1">
+    <header>
+      <span class="eyebrow">Step 1</span>
+      <h2 id="s1">π: a bit more than 3 diameters around</h2>
+      <p class="say">Take any circle and roll it out flat. The distance around (the <b>circumference</b>) is always about 3.14 times the distance across (the <b>diameter</b>). That number is called π, "pi".</p>
+    </header>
+    <svg id="s1svg" class="fig" viewBox="0 0 520 290" role="img" aria-label="A circle rolled out into a line about 3.14 diameters long"></svg>
+    <div class="slider">
+      <label for="s1range">Diameter <output id="s1out">4</output></label>
+      <input type="range" id="s1range" min="2" max="8" step="1" value="4">
+    </div>
+    <div class="work" id="s1work"></div>
+  </section>
+
+  <!-- Step 2 -->
+  <section class="bench" aria-labelledby="s2">
+    <header>
+      <span class="eyebrow">Step 2</span>
+      <h2 id="s2">Area: about 3 squares of radius × radius</h2>
+      <p class="say">Draw a square with sides as long as the radius. A circle holds about 3.14 of those squares. So the area is π × radius × radius. If the problem gives the diameter, cut it in half first.</p>
+    </header>
+    <svg id="s2svg" class="fig" viewBox="0 0 520 240" role="img" aria-label="A circle with a radius square drawn in one corner"></svg>
+    <div class="slider">
+      <label for="s2range">Radius <output id="s2out">5</output></label>
+      <input type="range" id="s2range" min="1" max="10" step="1" value="5">
+    </div>
+    <div class="work" id="s2work"></div>
+  </section>
+
+  <!-- Step 3 -->
+  <section class="bench" aria-labelledby="s3">
+    <header>
+      <span class="eyebrow">Step 3</span>
+      <h2 id="s3">Volume of a box: layers of cubes</h2>
+      <p class="say">Volume is how many 1-unit cubes fill it. Length × width is one layer on the bottom. The height is how many layers stack up.</p>
+    </header>
+    <svg id="s3svg" class="fig" viewBox="0 0 520 260" role="img" aria-label="A box built from layers of cubes"></svg>
+    <div class="sliders3">
+      <div class="slider"><label for="s3l">Length <output id="s3lo"></output></label><input type="range" id="s3l" min="1" max="8" value="5"></div>
+      <div class="slider"><label for="s3w">Width <output id="s3wo"></output></label><input type="range" id="s3w" min="1" max="5" value="3"></div>
+      <div class="slider"><label for="s3h">Height (layers) <output id="s3ho"></output></label><input type="range" id="s3h" min="1" max="6" value="4"></div>
+    </div>
+    <div class="work" id="s3work"></div>
+  </section>
+
+  <!-- Step 4 -->
+  <section class="bench" aria-labelledby="s4">
+    <header>
+      <span class="eyebrow">Step 4</span>
+      <h2 id="s4">A cylinder is circles stacked up</h2>
+      <p class="say">A can is like a box with a circle on the bottom. Find the circle's area (step 2), then multiply by the height: that many layers.</p>
+    </header>
+    <svg id="s4svg" class="fig" viewBox="0 0 520 250" role="img" aria-label="A cylinder with its bottom circle shaded"></svg>
+    <div class="sliders3">
+      <div class="slider"><label for="s4r">Radius <output id="s4ro"></output></label><input type="range" id="s4r" min="1" max="6" value="3"></div>
+      <div class="slider"><label for="s4h">Height <output id="s4ho"></output></label><input type="range" id="s4h" min="1" max="10" value="10"></div>
+    </div>
+    <div class="work" id="s4work"></div>
+  </section>
+
+  <!-- Step 5 -->
+  <section class="bench" aria-labelledby="s5">
+    <header>
+      <span class="eyebrow">Step 5</span>
+      <h2 id="s5">Working backwards: divide</h2>
+      <p class="say">Sometimes the problem gives the answer and hides a measurement. Write the formula, then undo the multiplying by dividing.</p>
+    </header>
+    <p class="story" id="s5story"></p>
+    <div class="steps">
+      <p id="s5a" hidden></p>
+      <p id="s5b" hidden></p>
+      <p id="s5c" hidden></p>
+    </div>
+    <div class="guess">
+      <label for="s5guess" class="sr">Your answer</label>
+      <input id="s5guess" inputmode="decimal" placeholder="?">
+      <button id="s5check">Check</button>
+      <button class="primary" id="s5next">Show next step</button>
+      <button id="s5new">New problem</button>
+      <span class="fb" id="s5fb" aria-live="polite"></span>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const num = (x) => `${+x.toFixed(2)}`;  // 3.14 × 5 × 5 = 78.5, without float noise
+const NS = "http://www.w3.org/2000/svg";
+const draw = (svg, html) => { svg.innerHTML = html; };
+
+/* Step 1: a circle, and its circumference rolled out next to three diameters */
+function step1() {
+  const d = +$("s1range").value;
+  const unit = 470 / (3.14 * 8);  // pixels per unit, so the biggest roll-out fits
+  const D = d * unit, C = 3.14 * D;
+  const cx = 20 + D / 2, cy = 16 + D / 2;
+  let html = `<circle cx="${cx}" cy="${cy}" r="${D / 2}" class="ring" />
+    <path d="M${cx - D / 2} ${cy} H${cx + D / 2}" class="across" />
+    <text x="${cx}" y="${cy - 8}" class="lab purple">${d}</text>`;
+  const x0 = 20, y = 32 + D + 30;
+  html += `<path d="M${x0} ${y} H${x0 + C}" class="around" />
+    <text x="${x0 + C / 2}" y="${y - 12}" class="lab orange">around = 3.14 × ${d} = ${num(3.14 * d)}</text>`;
+  for (let i = 0; i < 3; i++) {
+    html += `<path d="M${x0 + i * D + 2} ${y + 18} H${x0 + (i + 1) * D - 2}" class="across" />
+      <text x="${x0 + (i + 0.5) * D}" y="${y + 40}" class="lab purple small">${d}</text>`;
+  }
+  html += `<text x="${x0 + 3 * D + 6}" y="${y + 40}" class="lab small" text-anchor="start">+ a bit</text>`;
+  draw($("s1svg"), html);
+  $("s1out").textContent = d;
+  $("s1work").innerHTML = `
+    <p>Across (diameter) = ${d}. Around (circumference) = 3 diameters and a little more.</p>
+    <p class="answer">circumference = π × diameter = 3.14 × ${d} = ${num(3.14 * d)}</p>
+    <p style="color:var(--muted)">Given the radius instead? Double it first: the diameter is 2 × the radius.</p>`;
+}
+$("s1range").addEventListener("input", step1);
+step1();
+
+/* Step 2: radius square in the circle */
+function step2() {
+  const r = +$("s2range").value;
+  const R = 100, cx = 160, cy = 120, s = R;
+  const html = `<circle cx="${cx}" cy="${cy}" r="${R}" class="fill-mark" />
+    <rect x="${cx}" y="${cy - s}" width="${s}" height="${s}" class="square" />
+    <path d="M${cx} ${cy} H${cx + R}" class="across" />
+    <text x="${cx + R / 2}" y="${cy + 24}" class="lab purple small">radius ${r}</text>
+    <text x="${cx + s / 2}" y="${cy - s / 2 + 6}" class="lab small">${r} × ${r}</text>
+    <text x="300" y="90" class="lab" text-anchor="start">1 square = ${r} × ${r} = ${r * r}</text>
+    <text x="300" y="125" class="lab" text-anchor="start">The circle holds</text>
+    <text x="300" y="150" class="lab" text-anchor="start">about 3.14 squares</text>`;
+  draw($("s2svg"), html);
+  $("s2out").textContent = r;
+  $("s2work").innerHTML = `
+    <p>Radius ${r} → one square is ${r} × ${r} = <b>${r * r}</b></p>
+    <p class="answer">area = 3.14 × ${r} × ${r} = 3.14 × ${r * r} = ${num(3.14 * r * r)}</p>
+    <p style="color:var(--muted)">Diameter ${2 * r}? Half of it is the radius, ${r}. Using ${2 * r} by mistake would give 4 times too much.</p>`;
+}
+$("s2range").addEventListener("input", step2);
+step2();
+
+/* Step 3: cubes in layers, drawn as an oblique box with a grid on each face */
+function boxSVG(l, w, h, s) {
+  const dx = 0.5 * s, dy = 0.35 * s;
+  const fw = l * s, fh = h * s, ox = 260 - (fw + w * dx) / 2, base = 235;
+  const top = base - fh;
+  let html = "";
+  // front face cubes
+  for (let i = 0; i < l; i++) for (let j = 0; j < h; j++)
+    html += `<rect x="${ox + i * s}" y="${top + j * s}" width="${s}" height="${s}" class="${j === h - 1 ? "cube low" : "cube"}" />`;
+  // top face
+  for (let i = 0; i < l; i++) for (let k = 0; k < w; k++) {
+    const x = ox + i * s + k * dx, y = top - k * dy;
+    html += `<path d="M${x} ${y} l${dx} ${-dy} h${s} l${-dx} ${dy} Z" class="cube top" />`;
+  }
+  // right side
+  for (let k = 0; k < w; k++) for (let j = 0; j < h; j++) {
+    const x = ox + fw + k * dx, y = top + j * s - k * dy;
+    html += `<path d="M${x} ${y} l${dx} ${-dy} v${s} l${-dx} ${dy} Z" class="${j === h - 1 ? "cube side low" : "cube side"}" />`;
+  }
+  return html;
+}
+function step3() {
+  const l = +$("s3l").value, w = +$("s3w").value, h = +$("s3h").value;
+  const s = Math.min(34, 330 / (l + 0.5 * w), 200 / (h + 0.35 * w));
+  draw($("s3svg"), boxSVG(l, w, h, s));
+  $("s3lo").textContent = l; $("s3wo").textContent = w; $("s3ho").textContent = h;
+  $("s3work").innerHTML = `
+    <p>Bottom layer (the darker cubes): ${l} × ${w} = <b>${l * w}</b> cubes</p>
+    <p>${h} layer${h > 1 ? "s" : ""} of ${l * w}: ${l * w} × ${h}</p>
+    <p class="answer">volume = length × width × height = ${l} × ${w} × ${h} = ${l * w * h}</p>`;
+}
+["s3l", "s3w", "s3h"].forEach((id) => $(id).addEventListener("input", step3));
+step3();
+
+/* Step 4: cylinder */
+function step4() {
+  const r = +$("s4r").value, h = +$("s4h").value;
+  const rx = 30 + r * 14, ry = rx * 0.25, H = 30 + h * 16, cx = 200, top = 40, bottom = top + H;
+  draw($("s4svg"), `
+    <path d="M${cx - rx} ${top} V${bottom} A${rx} ${ry} 0 0 0 ${cx + rx} ${bottom} V${top}" class="can" />
+    <ellipse cx="${cx}" cy="${bottom}" rx="${rx}" ry="${ry}" class="fill-mark dashed" />
+    <ellipse cx="${cx}" cy="${top}" rx="${rx}" ry="${ry}" class="lid" />
+    <path d="M${cx} ${top} H${cx + rx}" class="across" />
+    <text x="${cx + rx / 2}" y="${top - ry - 6}" class="lab purple">${r}</text>
+    <path d="M${cx + rx + 16} ${top} V${bottom}" class="tall" />
+    <text x="${cx + rx + 26}" y="${(top + bottom) / 2 + 6}" class="lab cool" text-anchor="start">height ${h}</text>`);
+  $("s4ro").textContent = r; $("s4ho").textContent = h;
+  const base = 3.14 * r * r;
+  $("s4work").innerHTML = `
+    <p>Bottom circle: 3.14 × ${r} × ${r} = <b>${num(base)}</b></p>
+    <p>Stack it ${h} high: ${num(base)} × ${h}</p>
+    <p class="answer">volume = π × r × r × height = ${num(base * h)}</p>`;
+}
+["s4r", "s4h"].forEach((id) => $(id).addEventListener("input", step4));
+step4();
+
+/* Step 5: same kinds as handlers/geometry.py circle_backwards and box_backwards */
+let s5 = {};
+function s5New() {
+  if (Math.random() < 0.5) {
+    const d = rnd(2, 20), around = num(3.14 * d);
+    s5 = { answer: d, text: `The distance around a round table is ${around} feet. What is its diameter?`,
+      steps: ["circumference = 3.14 × diameter, so diameter = circumference ÷ 3.14",
+        `${around} ÷ 3.14. Move both decimal points 2 places right: ${Math.round(3.14 * d * 100)} ÷ 314.`,
+        `${Math.round(3.14 * d * 100)} ÷ 314 = ${d} feet. Check: 3.14 × ${d} = ${around} ✓`] };
+  } else {
+    const l = rnd(3, 10), w = rnd(2, 8), h = rnd(2, 12), v = l * w * h;
+    s5 = { answer: h, text: `A box holds ${v} cubic inches. It is ${l} inches long and ${w} inches wide. How tall is it?`,
+      steps: ["volume = length × width × height. The height is how many layers.",
+        `Bottom layer: ${l} × ${w} = ${l * w} cubes. How many layers of ${l * w} make ${v}?`,
+        `${v} ÷ ${l * w} = ${h} inches. Check: ${l} × ${w} × ${h} = ${v} ✓`] };
+  }
+  s5.step = 0;
+  $("s5story").textContent = s5.text;
+  $("s5guess").value = "";
+  $("s5fb").textContent = "";
+  $("s5fb").className = "fb";
+  s5Draw();
+}
+function s5Draw() {
+  ["s5a", "s5b", "s5c"].forEach((id, i) => { $(id).hidden = s5.step <= i; $(id).textContent = s5.steps[i]; });
+  $("s5next").disabled = s5.step >= 3;
+}
+$("s5next").onclick = () => { s5.step = Math.min(s5.step + 1, 3); s5Draw(); };
+$("s5new").onclick = s5New;
+$("s5check").onclick = () => {
+  const g = parseFloat($("s5guess").value);
+  const fb = $("s5fb");
+  if (Number.isNaN(g)) { fb.textContent = "Type a number."; fb.className = "fb bad"; return; }
+  if (g === s5.answer) { fb.textContent = `Yes! ${s5.answer}`; fb.className = "fb good"; s5.step = 3; s5Draw(); }
+  else { fb.textContent = "Not yet. Try the next step."; fb.className = "fb bad"; }
+};
+$("s5guess").addEventListener("keydown", (e) => { if (e.key === "Enter") $("s5check").click(); });
+s5New();
+</script>
+<script>
+// Show every fraction like 5/6 as a stacked fraction, including ones the page writes later.
+(() => {
+  const FRAC = /(\d+|x)\/(\d+|x)/g;
+  const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "OPTION"]);
+  function stack(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent || SKIP.has(parent.tagName) || parent.closest("svg, .frac")) return NodeFilter.FILTER_REJECT;
+        FRAC.lastIndex = 0;
+        return FRAC.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
+    const found = [];
+    while (walker.nextNode()) found.push(walker.currentNode);
+    for (const node of found) {
+      const text = node.nodeValue, pieces = document.createDocumentFragment();
+      let last = 0;
+      for (const m of text.matchAll(FRAC)) {
+        pieces.append(text.slice(last, m.index));
+        const frac = document.createElement("span");
+        frac.className = "frac";
+        frac.innerHTML = `<span>${m[1]}</span><span>${m[2]}</span>`;
+        pieces.append(frac);
+        last = m.index + m[0].length;
+      }
+      pieces.append(text.slice(last));
+      node.replaceWith(pieces);
+    }
+  }
+  const wrap = document.querySelector(".wrap");
+  stack(wrap);
+  // Our own changes trigger the observer once more, find nothing left to stack, and stop.
+  new MutationObserver(() => stack(wrap)).observe(wrap, { childList: true, subtree: true, characterData: true });
+})();
+</script>
+</body>
+</html>

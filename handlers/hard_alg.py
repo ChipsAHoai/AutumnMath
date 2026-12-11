@@ -11,9 +11,9 @@ def _term(n):
 
 def generate(quiz):
     formats = ["a(x+b)=cx+d", "a(x-b)+c=d(x+e)", "(x+b)/a=c", "p/q x+b=c", "ax+b=c frac",
-               "-a(x-b)=c", "(x+b)/a=(x+d)/c"]
-    # The last two (a minus outside parentheses, a fraction on each side) come up twice as often.
-    quiz.algebra_format = random.choices(formats, weights=[1, 1, 1, 1, 1, 2, 2])[0]
+               "-a(x-b)=c", "(x+b)/a=(x+d)/c", "b-ax=cx+d"]
+    # The last three (a minus outside parentheses, a fraction on each side, a minus x) come up twice as often.
+    quiz.algebra_format = random.choices(formats, weights=[1, 1, 1, 1, 1, 2, 2, 2])[0]
 
     if quiz.algebra_format == "a(x+b)=cx+d":
         # a(x + b) = cx + d  ->  distribute, then collect x on one side
@@ -93,6 +93,25 @@ def generate(quiz):
         quiz.solution = x_val
         quiz.question = f"(x {_term(quiz.b)}) / {quiz.a} = (x {_term(quiz.d)}) / {quiz.c}"
         left, right = [D(quiz.a, [X(1), K(quiz.b)])], [D(quiz.c, [X(1), K(quiz.d)])]
+
+    elif quiz.algebra_format == "b-ax=cx+d":
+        # A minus in front of x, and x on both sides: add the x's to both sides to cancel the minus x.
+        while True:
+            x_val = random.choice([n for n in range(-8, 11) if n != 0])
+            quiz.a, quiz.c = random.randint(2, 7), random.randint(1, 7)
+            quiz.b = random.choice([n for n in range(-12, 16) if n != 0])
+            quiz.d = quiz.b - (quiz.a + quiz.c) * x_val
+            if quiz.d:
+                break
+        cx = "x" if quiz.c == 1 else f"{quiz.c}x"
+        if random.random() < 0.5:
+            quiz.question = f"{quiz.b} - {quiz.a}x = {cx} {_term(quiz.d)}"
+            left = [K(quiz.b), X(-quiz.a)]
+        else:
+            quiz.question = f"-{quiz.a}x {_term(quiz.b)} = {cx} {_term(quiz.d)}"
+            left = [X(-quiz.a), K(quiz.b)]
+        quiz.solution = x_val
+        right = [X(quiz.c), K(quiz.d)]
 
     # The balance-scale hint walks through the moves one at a time.
     quiz.hint = {"kind": "scale", "L": left, "R": right}

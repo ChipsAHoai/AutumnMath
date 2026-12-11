@@ -127,6 +127,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outl
 }
 .tk { background: var(--mark); color: var(--on-mark); border-radius: 18px; }
 .tk.neg { background: var(--bad-soft); color: var(--bad); border: 2px dashed var(--bad); }
+.tx.neg { background: var(--bad-soft); color: var(--bad); border: 2px dashed var(--bad); }
 .tgrp {
   display: inline-flex; gap: 3px; padding: 3px; border: 2px dashed var(--grp); border-radius: 10px;
 }
@@ -205,7 +206,7 @@ h1 .hl {
 <body>
 <div class="wrap">
   <header style="display:grid;gap:12px">
-    <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html" aria-current="page">Equations</a><a href="slope.html">Slope</a></nav>
+    <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html" aria-current="page">Equations</a><a href="slope.html">Slope</a><a href="geometry.html">Circles & Volume</a></nav>
     <h1>Balancing <span class="hl">Equations</span></h1>
     <p class="lede">An equation is a balance scale. The = sign means both sides weigh the same. You can do anything you like, as long as you do it to both sides so the scale stays level.</p>
   </header>
@@ -292,7 +293,7 @@ const isX = (term) => term.t === "x" || term.t === "fx";
 
 function termText(term) {
   switch (term.t) {
-    case "x": return { neg: false, s: term.n === 1 ? "x" : `${term.n}x` };
+    case "x": return { neg: term.n < 0, s: xLabel(Math.abs(term.n)) };
     case "k": return { neg: term.v < 0, s: `${Math.abs(term.v)}` };
     case "fr": return { neg: term.num < 0, s: `${Math.abs(term.num)}/${term.den}` };
     case "fx": return { neg: false, s: `(${term.p}/${term.q})x` };
@@ -322,6 +323,8 @@ const MAX_TILES = 6;
 function tileHTML(term) {
   switch (term.t) {
     case "x":
+      // A minus x is red and dashed like a minus number: adding the same x's cancels it.
+      if (term.n < 0) return -term.n <= MAX_TILES ? '<span class="tx neg">−x</span>'.repeat(-term.n) : `<span class="tx neg">−${-term.n}x</span>`;
       return term.n <= MAX_TILES ? '<span class="tx">x</span>'.repeat(term.n) : `<span class="tx">${term.n}x</span>`;
     case "k":
       return `<span class="tk${term.v < 0 ? " neg" : ""}">${term.v < 0 ? "−" : ""}${Math.abs(term.v)}</span>`;
@@ -363,6 +366,11 @@ const orZero = (side) => (side.length ? side : [K(0)]);
 
 function moveX(L, R) {
   const m = Math.min(xCount(L), xCount(R));
+  if (m < 0) {
+    // 7 − 3x = 2x − 8: add 3x to both sides; the −3x cancels.
+    const add = (side) => orZero(side.map((t) => (t.t === "x" ? X(t.n - m) : t)).filter((t) => !(t.t === "x" && t.n === 0)));
+    return { L: add(L), R: add(R), move: `Add ${xLabel(-m)} to both sides (it cancels the −${xLabel(-m)})` };
+  }
   const take = (side) => orZero(side.map((t) => (t.t === "x" ? X(t.n - m) : t)).filter((t) => !(t.t === "x" && t.n === 0)));
   return { L: take(L), R: take(R), take: m, move: `Take ${xLabel(m)} off both sides (the smaller pile of x's)` };
 }
@@ -598,6 +606,15 @@ const KINDS = {
       const p = pick([1, 2, 3, 4, 5, 6, 7].filter((n) => gcd(n, q) === 1));
       const x = q * rnd(-2, 5) || q, b = nonzero(-10, 10);
       return [[FX(p, q), K(b)], [K((p * x) / q + b)]];
+    },
+  },
+  minusx: {
+    label: "7 − 3x = 2x − 8",
+    say: "A minus in front of x. You can't take x's off a pile of minus x's, so <em>add</em> x's to both sides instead: adding 3x cancels the −3x.",
+    make() {
+      let a, c, x, b, d;
+      do { a = rnd(2, 5); c = rnd(1, 4); x = nonzero(-4, 6); b = nonzero(-10, 12); d = b - (a + c) * x; } while (d === 0);
+      return Math.random() < 0.5 ? [[K(b), X(-a)], [X(c), K(d)]] : [[X(-a), K(b)], [X(c), K(d)]];
     },
   },
   fracans: {
