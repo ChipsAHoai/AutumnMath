@@ -33,7 +33,8 @@
     /** Leaves the page for Google. silent: don't show Google's screens (fails if you're not signed in to Google). */
     signIn({ silent = false } = {}) {
       const state = HSA.model.newID();
-      sessionStorage.setItem('oauthState', state);
+      // localStorage, not sessionStorage: on iPhone the return from Google can land in a fresh tab.
+      localStorage.setItem('oauthState', JSON.stringify({ state, silent }));
       const params = new URLSearchParams({
         client_id: HSA.config.googleClientId,
         redirect_uri: this.redirectURI(),
@@ -53,18 +54,26 @@
       if (!location.hash.includes('state=')) return;
       const p = new URLSearchParams(location.hash.slice(1));
       history.replaceState(null, '', location.pathname + location.search);
-      const expected = sessionStorage.getItem('oauthState');
-      sessionStorage.removeItem('oauthState');
-      if (!expected || p.get('state') !== expected) return;
-      if (p.get('error')) {
-        // interaction_required etc. from a silent attempt: show the Sign in button instead.
-        if (!['interaction_required', 'login_required', 'consent_required', 'access_denied'].includes(p.get('error'))) {
-          this.error = `Google sign-in failed: ${p.get('error')}`;
-        }
+      let sent = null;
+      try { sent = JSON.parse(localStorage.getItem('oauthState')); } catch (e) { /* treated as missing */ }
+      localStorage.removeItem('oauthState');
+      if (!sent || p.get('state') !== sent.state) {
+        this.error = "Google sign-in didn't finish: this page lost track of it. Tap Sign in to try again.";
+        return;
+      }
+      const error = p.get('error');
+      if (error) {
+        // A silent refresh that needs you to tap through Google: just show the Sign in button.
+        if (sent.silent && ['interaction_required', 'login_required', 'consent_required'].includes(error)) return;
+        this.error = error === 'access_denied' ? 'Google sign-in was cancelled, or access wasn\u2019t allowed.'
+          : `Google sign-in failed: ${error}${p.get('error_description') ? ` (${p.get('error_description')})` : ''}`;
         return;
       }
       const token = p.get('access_token');
-      if (!token) return;
+      if (!token) {
+        this.error = "Google sign-in failed: Google didn't send back access.";
+        return;
+      }
       if (!(p.get('scope') || '').split(' ').includes(DRIVE_SCOPE)) {
         this.error = "Google Drive access wasn't allowed. Sign in again and tick the Drive checkbox.";
         return;
@@ -73,6 +82,10 @@
         headers: { Authorization: `Bearer ${token}` },
       }).then(r => r.ok ? r.json() : null).catch(() => null);
       const email = info && info.email;
+      if (!email) {
+        this.error = "Couldn't read which Google account you signed in with. Check your connection and sign in again.";
+        return;
+      }
       if (!(await HSA.model.isAllowed(email, HSA.config.allowedAccountHashes))) {
         fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: 'POST' }).catch(() => {});
         this.signOut();
