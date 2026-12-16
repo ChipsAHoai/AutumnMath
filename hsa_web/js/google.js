@@ -227,5 +227,67 @@
     },
   };
 
-  HSA.google = { auth, drive, sheets, NeedsSignIn };
+  // ---- Google's file chooser (Picker) ----
+  // With the drive.file scope the app only sees files it made, plus files and folders picked here.
+  // That's how a folder someone shared with you becomes usable.
+
+  let pickerLoad;
+  function loadPicker() {
+    pickerLoad = pickerLoad || new Promise((resolve, reject) => {
+      const fail = () => { pickerLoad = null; reject(new Error("Couldn't load Google's file chooser. Check your connection.")); };
+      const s = document.createElement('script');
+      s.src = 'https://apis.google.com/js/api.js';
+      s.onload = () => gapi.load('picker', { callback: resolve, onerror: fail });
+      s.onerror = fail;
+      document.head.appendChild(s);
+    });
+    return pickerLoad;
+  }
+
+  const picker = {
+    get available() { return !!HSA.config.pickerApiKey; },
+
+    /**
+     * Shows the chooser. Resolves with the picked [{id, name, mimeType}], or [] if cancelled.
+     * folderOnly: pick one folder (shared with you, or your own). parentID: pick several things inside that folder.
+     */
+    async pick({ title, folderOnly = false, parentID = null }) {
+      const token = auth.token;
+      if (!token) throw new NeedsSignIn();
+      await loadPicker();
+      const gp = google.picker;
+      const views = [];
+      if (folderOnly) {
+        views.push(new gp.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes(FOLDER)
+          .setOwnedByMe(false).setMode(gp.DocsViewMode.LIST));
+        views.push(new gp.DocsView(gp.ViewId.FOLDERS).setSelectFolderEnabled(true).setMode(gp.DocsViewMode.LIST));
+      } else {
+        views.push(new gp.DocsView().setParent(parentID).setIncludeFolders(true).setSelectFolderEnabled(true)
+          .setMimeTypes([FOLDER, SHEET].join(',')).setMode(gp.DocsViewMode.LIST));
+      }
+      return new Promise(resolve => {
+        const builder = new gp.PickerBuilder()
+          .setAppId(HSA.config.projectNumber)
+          .setDeveloperKey(HSA.config.pickerApiKey)
+          .setOAuthToken(token)
+          .setOrigin(location.origin)
+          .setTitle(title)
+          .setCallback(data => {
+            const action = data[gp.Response.ACTION];
+            if (action === gp.Action.PICKED) {
+              resolve((data[gp.Response.DOCUMENTS] || []).map(d => ({
+                id: d[gp.Document.ID], name: d[gp.Document.NAME], mimeType: d[gp.Document.MIME_TYPE],
+              })));
+            } else if (action === gp.Action.CANCEL) {
+              resolve([]);
+            }
+          });
+        if (!folderOnly) builder.enableFeature(gp.Feature.MULTISELECT_ENABLED);
+        views.forEach(v => builder.addView(v));
+        builder.build().setVisible(true);
+      });
+    },
+  };
+
+  HSA.google = { auth, drive, sheets, picker, NeedsSignIn };
 })(globalThis.HSA = globalThis.HSA || {});

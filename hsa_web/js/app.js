@@ -3,7 +3,7 @@
   'use strict';
 
   const { model, store, uploader, lock } = HSA;
-  const { auth, drive } = HSA.google;
+  const { auth, drive, picker } = HSA.google;
   const cfg = HSA.config;
   const $ = sel => document.querySelector(sel);
 
@@ -240,7 +240,8 @@
       if (entry.id) {
         entry.files = await drive.listChildren(entry.id);
       } else {
-        const rootID = await drive.findFile(uploader.rootFolderName, drive.FOLDER, null);
+        const shared = uploader.sharedFolder;
+        const rootID = shared ? shared.id : await drive.findFile(uploader.rootFolderName, drive.FOLDER, null);
         entry.files = rootID ? await drive.listChildren(rootID) : [];
       }
     } catch (e) {
@@ -543,14 +544,13 @@
               <button class="row red" data-act="signout">Sign Out</button>`
               : `<button class="row lnk" data-act="signin">Sign in with Google</button>`}
           </div>
-          <div class="sec-f">Only the shared HSA Google account can sign in. Use it on both phones so all receipts land in one place.</div>
+          <div class="sec-f">Only the accounts listed in config.js can sign in.</div>
 
-          <div class="sec-h"><span>Drive folder</span></div><div class="group"><div class="field"><input id="s-folder" value="${h(uploader.rootFolderName)}" placeholder="HSA Receipts" autocomplete="off"></div></div>
-          <div class="sec-f">Receipts upload to “${h(uploader.rootFolderName)}/&lt;year&gt;/” in My Drive. The app can only see folders it created itself.</div>
+          ${driveFolderSettingsHTML()}
 
           <div class="sec-h"><span>Spreadsheet</span></div><div class="group">
             ${uploader.spreadsheetURL ? `<a class="row lnk" href="${h(uploader.spreadsheetURL)}" target="_blank" rel="noopener">${I.table.replace('<svg', '<svg class="ic"')}<span class="main">Open Receipt Log in Google Sheets</span></a>`
-              : `<div class="row muted">The log is created with your first upload.</div>`}
+              : `<div class="row muted">${uploader.sharedFolder && !uploader.sharedFolder.seesAll ? `Choose “${h(uploader.spreadsheetName)}” with Choose Files in Shared Folder.` : 'The log is created with your first upload.'}</div>`}
             ${uploader.sheetError ? `<div class="row"><span class="err">Last update failed: ${h(uploader.sheetError)}</span></div>` : ''}
           </div>
           <div class="sec-f">“${h(uploader.spreadsheetName)}” has one row per receipt and updates when you mark one reimbursed.</div>
@@ -563,7 +563,8 @@
             <div class="sec-f">Asks for Face ID or Touch ID when you open the app and after a minute away.</div>` : ''}
         </div></div>`;
       el.querySelector('#s-owner').addEventListener('change', e => localStorage.setItem('deviceOwner', e.target.value));
-      el.querySelector('#s-folder').addEventListener('change', e => {
+      const folderInput = el.querySelector('#s-folder');
+      if (folderInput) folderInput.addEventListener('change', e => {
         const v = e.target.value.trim();
         if (v && v !== 'HSA Receipts') localStorage.setItem('driveFolderName', v); else localStorage.removeItem('driveFolderName');
         localStorage.removeItem('spreadsheetID');
@@ -572,6 +573,57 @@
       });
     };
     openSheet('settings', render);
+  }
+
+  function driveFolderSettingsHTML() {
+    const shared = uploader.sharedFolder;
+    const canPick = auth.hasToken && picker.available;
+    const why = !picker.available ? 'Add a Google API key (pickerApiKey) to config.js to use a shared folder.'
+      : !auth.hasToken ? 'Sign in to Google to use a shared folder.' : '';
+    if (shared) {
+      return `<div class="sec-h"><span>Shared folder</span></div><div class="group">
+          <div class="row lbl"><span>Uploading to</span><span>${h(shared.name)}</span></div>
+          <button class="row lnk" data-act="shared-files" ${canPick ? '' : 'disabled'}>Choose Files in Shared Folder</button>
+          <button class="row red" data-act="shared-stop">Stop Using Shared Folder</button></div>
+        <div class="sec-f">Receipts upload to “${h(shared.name)}/&lt;year&gt;/”, which someone shared with you, and go in its log.
+          ${shared.seesAll ? '' : 'Google only lets the app use the files you choose, so choose the log and each year’s folder.'} ${h(why)}</div>`;
+    }
+    return `<div class="sec-h"><span>Drive folder</span></div><div class="group"><div class="field"><input id="s-folder" value="${h(uploader.rootFolderName)}" placeholder="HSA Receipts" autocomplete="off"></div>
+        <button class="row lnk" data-act="shared-pick" ${canPick ? '' : 'disabled'}>Use a Folder Shared with You…</button></div>
+      <div class="sec-f">Receipts upload to “${h(uploader.rootFolderName)}/&lt;year&gt;/” in My Drive. The app can only see folders it created itself,
+        or a shared folder you choose. ${h(why)}</div>`;
+  }
+
+  /** Lets the app use what was picked inside the shared folder: the log sheet and the year folders. */
+  async function chooseSharedFiles() {
+    const shared = uploader.sharedFolder;
+    const picked = await picker.pick({ title: `Select the log and the year folders in “${shared.name}”`, parentID: shared.id });
+    const sheet = picked.find(f => f.mimeType === drive.SHEET);
+    if (sheet) uploader.useSpreadsheet(sheet.id);
+    return picked.length;
+  }
+
+  async function useSharedFolder() {
+    const [folder] = await picker.pick({ title: 'Choose the shared HSA Receipts folder', folderOnly: true });
+    if (!folder) return;
+    // If Google already lets the app see what's inside, nothing more is needed.
+    const inside = await drive.listChildren(folder.id);
+    const sheet = inside.find(f => f.mimeType === drive.SHEET && f.name === `${folder.name} Log`);
+    const seesAll = !!sheet || inside.some(f => f.mimeType === drive.FOLDER);
+    uploader.setSharedFolder({ id: folder.id, name: folder.name, seesAll });
+    if (sheet) uploader.useSpreadsheet(sheet.id);
+    if (!seesAll && await confirmDialog({
+      title: 'One more step',
+      message: `Google only lets the app use files you choose. Select “${folder.name} Log” and the year folders (like “${new Date().getFullYear()}”) inside “${folder.name}”.`,
+      ok: 'Choose',
+    })) await chooseSharedFiles();
+  }
+
+  function sharedFolderChanged() {
+    ui.drive.stack = [];
+    uploader.sheetError = null;
+    if (ui.sheet && ui.sheet.kind === 'settings') ui.sheet.render($('#sheet'));
+    uploader.processQueue();
   }
 
   // ---- actions ----
@@ -646,6 +698,21 @@
         }
         break;
       case 'unlock': await lock.unlock(); break;
+      case 'shared-pick':
+      case 'shared-files':
+        try {
+          if (name === 'shared-pick') await useSharedFolder(); else await chooseSharedFiles();
+        } catch (err) {
+          showError(err);
+        }
+        sharedFolderChanged();
+        break;
+      case 'shared-stop':
+        if (await confirmDialog({ title: 'Stop using the shared folder?', message: 'New receipts will upload to your own Drive folder instead.', ok: 'Stop Using', destructive: true })) {
+          uploader.setSharedFolder(null);
+          sharedFolderChanged();
+        }
+        break;
     }
   }
 

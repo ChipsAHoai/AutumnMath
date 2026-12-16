@@ -13,9 +13,25 @@
     folderCache: {},
 
     get rootFolderName() {
+      if (this.sharedFolder) return this.sharedFolder.name;
       const n = (localStorage.getItem('driveFolderName') || '').trim();
       return n || 'HSA Receipts';
     },
+
+    /**
+     * A folder someone shared with you, picked in Google's file chooser: {id, name, seesAll}.
+     * seesAll: the app could see what was already inside it, so a missing year folder or log really is missing
+     * and may be created. Otherwise it is only hidden from the app, and has to be picked rather than duplicated.
+     */
+    get sharedFolder() {
+      try { return JSON.parse(localStorage.getItem('sharedFolder')); } catch { return null; }
+    },
+    setSharedFolder(folder) {
+      if (folder) localStorage.setItem('sharedFolder', JSON.stringify(folder));
+      else localStorage.removeItem('sharedFolder');
+      localStorage.removeItem('spreadsheetID');
+    },
+    useSpreadsheet(id) { localStorage.setItem('spreadsheetID', id); },
     get spreadsheetName() { return `${this.rootFolderName} Log`; },
     get spreadsheetID() { return localStorage.getItem('spreadsheetID'); },
     get spreadsheetURL() {
@@ -54,6 +70,24 @@
       }
     },
 
+    async rootID() {
+      const shared = this.sharedFolder;
+      return shared ? shared.id : this.folderID(this.rootFolderName, null);
+    },
+
+    async yearFolderID(year) {
+      const rootID = await this.rootID();
+      const shared = this.sharedFolder;
+      if (!shared || shared.seesAll) return this.folderID(year, rootID);
+      const key = `${rootID}/${year}`;
+      this.folderCache[key] = this.folderCache[key] || await drive.findFile(year, drive.FOLDER, rootID);
+      if (!this.folderCache[key]) {
+        throw new Error(`The app can't see a “${year}” folder in “${shared.name}”. In Settings, tap “Choose Files in Shared Folder” `
+          + `and select it. If there isn't one yet, create it in Google Drive first.`);
+      }
+      return this.folderCache[key];
+    },
+
     async folderID(name, parent) {
       const key = `${parent || 'root'}/${name}`;
       if (!this.folderCache[key]) this.folderCache[key] = await drive.findOrCreateFolder(name, parent);
@@ -64,8 +98,7 @@
     async upload(original) {
       await store.modify(original.id, r => { r.status = 'uploading'; });
       try {
-        const rootID = await this.folderID(this.rootFolderName, null);
-        const yearID = await this.folderID(String(HSA.model.yearOf(original)), rootID);
+        const yearID = await this.yearFolderID(String(HSA.model.yearOf(original)));
         const files = await store.files(original.id);
         if (!files || !files.pdf) throw new Error('The PDF for this receipt is missing on this device.');
         const r = store.get(original.id) || original;  // picks up edits made while waiting
@@ -84,11 +117,21 @@
       }
     },
 
+    async sheetID() {
+      const shared = this.sharedFolder;
+      if (shared && this.spreadsheetID) return this.spreadsheetID;  // picked in the file chooser
+      const rootID = await this.rootID();
+      const found = await drive.findFile(this.spreadsheetName, drive.SHEET, rootID);
+      if (found) return found;
+      if (shared && !shared.seesAll) {
+        throw new Error(`The app can't see “${this.spreadsheetName}”. In Settings, tap “Choose Files in Shared Folder” and select it.`);
+      }
+      return drive.createFile(this.spreadsheetName, drive.SHEET, rootID);
+    },
+
     async syncSheet() {
       try {
-        const rootID = await this.folderID(this.rootFolderName, null);
-        const sheetID = (await drive.findFile(this.spreadsheetName, drive.SHEET, rootID))
-          || (await drive.createFile(this.spreadsheetName, drive.SHEET, rootID));
+        const sheetID = await this.sheetID();
         await sheets.writeHeader(sheetID);  // every time, so older sheets get new column titles
         localStorage.setItem('spreadsheetID', sheetID);
 

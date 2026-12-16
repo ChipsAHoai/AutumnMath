@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Tests for the HSA Receipts web app's receipt reading, file names, Sheet rows, CSV and PDF.
+<!-- Tests for the HSA Receipts web app's receipt reading, file names, Sheet rows, CSV, PDF and where uploads go.
      Run: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --dump-dom tests/test_hsa_web.html
      (or just open this file in a browser). Prints PASS/FAIL lines. -->
 <meta charset="utf-8">
@@ -8,6 +8,49 @@
 <script src="../hsa_web/js/model.js"></script>
 <script src="../hsa_web/js/parser.js"></script>
 <script src="../hsa_web/js/pdf.js"></script>
+<script>
+// A pretend Google Drive for the uploader. "hidden" items exist but the app isn't allowed to see them
+// (shared by someone else and not chosen in Google's file chooser).
+const fakeDrive = {
+  FOLDER: 'application/vnd.google-apps.folder', SHEET: 'application/vnd.google-apps.spreadsheet',
+  items: [], created: [], seq: 0,
+  reset(items) { this.items = items.map(i => ({ hidden: false, ...i })); this.created = []; },
+  async findFile(name, mimeType, parentID) {
+    const f = this.items.find(i => !i.hidden && i.name === name && i.mimeType === mimeType && i.parent === (parentID || 'root'));
+    return f ? f.id : null;
+  },
+  async createFile(name, mimeType, parentID) {
+    const id = 'new' + (++this.seq);
+    this.items.push({ id, name, mimeType, parent: parentID || 'root', hidden: false });
+    this.created.push(name);
+    return id;
+  },
+  async findOrCreateFolder(name, parentID) {
+    return (await this.findFile(name, this.FOLDER, parentID)) || this.createFile(name, this.FOLDER, parentID);
+  },
+  async uploadPDF(pdf, name, description, parentID) { return this.createFile(name, 'application/pdf', parentID); },
+};
+const sheetCalls = [];
+HSA.google = {
+  auth: { hasToken: true },
+  drive: fakeDrive,
+  sheets: {
+    async writeHeader(id) { sheetCalls.push(['header', id]); },
+    async receiptIDColumn() { return []; },
+    async update() {},
+    async append(id, rows) { sheetCalls.push(['append', id, rows.length]); },
+  },
+};
+const fakeStore = {
+  receipts: [],
+  get(id) { return this.receipts.find(r => r.id === id); },
+  async files() { return { pdf: new Blob(['%PDF']) }; },
+  async modify(id, fn) { fn(this.get(id)); },
+};
+HSA.store = fakeStore;
+HSA.emit = () => {};
+</script>
+<script src="../hsa_web/js/uploader.js"></script>
 <script>
 (async () => {
   const results = [];
@@ -86,6 +129,52 @@
   eq('startxref points at the xref table', text.slice(xrefAt, xrefAt + 4), 'xref');
   const offsets = [...text.slice(xrefAt).matchAll(/^(\d{10}) 00000 n $/gm)].map(m => parseInt(m[1], 10));
   eq('every xref offset points at its object', offsets.every((off, i) => text.startsWith(`${i + 1} 0 obj`, off)), true);
+
+  // Where uploads go: your own folder, or a folder someone shared with you.
+  const U = HSA.uploader;
+  const F = fakeDrive.FOLDER, S = fakeDrive.SHEET;
+  const receipt = () => ({ id: 'r1', serviceDate: '2026-12-01', provider: 'CVS', amount: 100, status: 'pending' });
+  const pathOf = id => { const names = []; for (let i = fakeDrive.items.find(x => x.id === id); i; i = fakeDrive.items.find(x => x.id === i.parent)) names.unshift(i.name); return names.join('/'); };
+  const uploadOne = async () => {
+    fakeStore.receipts = [receipt()];
+    U.folderCache = {};
+    await U.upload(fakeStore.receipts[0]);
+    const r = fakeStore.receipts[0];
+    return [r.status, r.driveFileID ? pathOf(r.driveFileID) : r.lastError];
+  };
+  const hisFiles = () => [
+    { id: 'shared', name: 'HSA Receipts', mimeType: F, parent: 'his-drive' },
+    { id: 'y2026', name: '2026', mimeType: F, parent: 'shared', hidden: true },
+    { id: 'log', name: 'HSA Receipts Log', mimeType: S, parent: 'shared', hidden: true },
+  ];
+  localStorage.removeItem('driveFolderName');
+
+  U.setSharedFolder(null);
+  fakeDrive.reset([]);
+  eq('own drive: creates folder and year', await uploadOne(), ['uploaded', 'HSA Receipts/2026/2026-12-01_CVS_1.00.pdf']);
+  eq('own drive: creates the log', [await U.sheetID(), fakeDrive.created.includes('HSA Receipts Log')], ['new' + fakeDrive.seq, true]);
+
+  fakeDrive.reset(hisFiles());
+  U.setSharedFolder({ id: 'shared', name: 'HSA Receipts', seesAll: false });
+  const [st, msg] = await uploadOne();
+  eq('shared, year folder not chosen: fails, makes no copy', [st, /can't see a “2026” folder/.test(msg), fakeDrive.created], ['failed', true, []]);
+  let sheetErr = null;
+  try { await U.sheetID(); } catch (e) { sheetErr = e.message; }
+  eq('shared, log not chosen: asks to choose it, makes no copy', [/can't see “HSA Receipts Log”/.test(sheetErr), fakeDrive.created], [true, []]);
+
+  fakeDrive.items.forEach(i => { i.hidden = false; });  // chosen in Google's file chooser
+  U.useSpreadsheet('log');
+  eq('shared, chosen: uploads into his year folder', await uploadOne(), ['uploaded', 'HSA Receipts/2026/2026-12-01_CVS_1.00.pdf']);
+  eq('shared, chosen: uses his log', [await U.sheetID(), fakeDrive.created.filter(n => !n.endsWith('.pdf'))], ['log', []]);
+  sheetCalls.length = 0;
+  fakeStore.receipts[0].sheetSynced = false;
+  await U.syncSheet();
+  eq('shared: log row goes to his sheet', sheetCalls, [['header', 'log'], ['append', 'log', 1]]);
+
+  fakeDrive.reset([{ id: 'shared', name: 'HSA Receipts', mimeType: F, parent: 'his-drive' }]);
+  U.setSharedFolder({ id: 'shared', name: 'HSA Receipts', seesAll: true });
+  eq('shared, app sees inside: a new year folder is created there', await uploadOne(), ['uploaded', 'HSA Receipts/2026/2026-12-01_CVS_1.00.pdf']);
+  eq('switching folders forgets the old log', (U.setSharedFolder(null), U.spreadsheetID), null);
 
   const failed = results.filter(l => l.startsWith('FAIL')).length;
   document.getElementById('out').textContent = results.join('\n') + `\n\n${results.length - failed} passed, ${failed} failed`;
