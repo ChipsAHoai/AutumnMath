@@ -35,7 +35,7 @@ main.drive{padding-bottom:calc(100px + var(--sb))}
 .row{display:flex;align-items:center;gap:10px;min-height:44px;padding:11px 16px;background:var(--card);width:100%;color:var(--text)}
 button.row:active,a.row:active{background:var(--fill)}
 .row.lnk{color:var(--tint)} .row.red{color:var(--red)} .row.muted{color:var(--sec)}
-.row svg.ic{width:22px;height:22px;flex:none}
+.row>svg,.row svg.ic{width:22px;height:22px;flex:none}
 .row .main{flex:1;min-width:0}
 .row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .s{font-size:15px;color:var(--sec);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
