@@ -1550,7 +1550,7 @@ app.add_static_files('/learn', LEARN_DIR)
 make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain", "geometry"])
 # Molly practices the 3s, 4s, 5s and 6s: each problem picks one table, times 1 through 10, on either side.
 # The 7s are 60% of problems (15 of every 25); the 2s through 6s share the rest evenly, 8% each.
-make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 15}, multiplication_range=(1, 10))
+make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 18}, multiplication_range=(2, 10))
 
 
 
