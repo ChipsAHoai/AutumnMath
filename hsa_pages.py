@@ -89,6 +89,11 @@ def register(app: FastAPI) -> None:
         """hsa.peaccion.com/... is served from /hsa/..., and its /privacy is the privacy policy."""
         host = request.headers.get("host", "").lower()
         path = request.scope["path"]
+        if host.startswith("www.") and (path == "/hsa" or path.startswith("/hsa/")):
+            # Google sign-in only returns to registered addresses, and the app's saved receipts belong to
+            # one address, so the app lives at peaccion.com/hsa/ without www.
+            query = request.url.query
+            return RedirectResponse(f"https://{host[4:]}{path}" + (f"?{query}" if query else ""), status_code=301)
         if host.startswith(SUBDOMAIN) and not path.startswith(("/hsa/", "/hsa-receipts")):
             new = "/hsa-receipts/privacy" if path.rstrip("/") == "/privacy" else "/hsa" + path
             request.scope["path"] = new

@@ -33,6 +33,14 @@ class HsaPagesTests(unittest.TestCase):
         self.assertIn("Privacy Policy", self.client.get("/privacy", headers=sub).text)
         self.assertEqual(self.client.get("/hsa-receipts", headers=sub).status_code, 200)
 
+    def test_www_app_moves_to_bare_domain(self):
+        www = {"host": "www.peaccion.com"}
+        r = self.client.get("/hsa/", headers=www, follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers["location"]), (301, "https://peaccion.com/hsa/"))
+        r = self.client.get("/hsa/js/app.js?v=2", headers=www, follow_redirects=False)
+        self.assertEqual(r.headers["location"], "https://peaccion.com/hsa/js/app.js?v=2")
+        self.assertEqual(self.client.get("/hsa-receipts/privacy", headers=www).status_code, 200)
+
     def test_main_site_unchanged(self):
         self.assertEqual(self.client.get("/").json(), {"page": "math"})
         self.assertEqual(self.client.get("/", headers={"host": "www.peaccion.com"}).json(), {"page": "math"})

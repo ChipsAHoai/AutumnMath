@@ -17,8 +17,8 @@ On a phone, open the site in Safari → Share → **Add to Home Screen** so it o
 
 Setup (once):
 1. Google Cloud Console (same project as the iPhone app) → Credentials → Create OAuth client ID →
-   **Web application**. Authorized redirect URIs: `https://hsa.peaccion.com/`, `https://peaccion.com/hsa/`,
-   `https://www.peaccion.com/hsa/`. Make sure the **Google Sheets API** is enabled too.
+   **Web application**. Authorized redirect URIs: `https://hsa.peaccion.com/` and `https://peaccion.com/hsa/`
+   (www.peaccion.com/hsa/ redirects to peaccion.com/hsa/). Make sure the **Google Sheets API** is enabled too.
 2. Put the client ID in `hsa_web/config.js`.
 3. For hsa.peaccion.com: an `A` record for `hsa` → the server's IP, and the server's nginx/HTTPS
    certificate must include `hsa.peaccion.com`.
