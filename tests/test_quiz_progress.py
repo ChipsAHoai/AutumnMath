@@ -835,6 +835,36 @@ class QuizProgressTests(unittest.TestCase):
         quiz.end_details_label, quiz.end_message_label = Mock(), Mock()
         return quiz
 
+    def test_story_never_waits_on_a_missing_problem(self):
+        # Molly's saved voyage said a problem was due but had none: every answer was a miss and a detour.
+        quiz = self.story_quiz()
+        quiz.start()
+        quiz.choose_route(0)
+        while quiz.choosing:  # a lucky route skips the problem
+            quiz.choose_route(0)
+        saved = json.loads(json.dumps(self.storage['test']))
+        saved.update(question='', solution='None', symbol='')
+
+        quiz.question, quiz.solution, quiz.input_text = '', None, '5'
+        length = quiz.voyage['length']
+        quiz.check_answer()
+        self.assertEqual((quiz.voyage['length'], quiz.wrong), (length, 0))  # Enter with no problem isn't a miss
+
+        restored = self.story_quiz()
+        restored.restore_progress(saved)
+        self.assertEqual(restored.voyage['phase'], 'solve')
+        self.assertRegex(restored.question, r'^\d+ × \d+ = \?$')
+        self.assertEqual(self.storage['test']['question'], restored.question)
+        pos = restored.voyage['pos']
+        self.answer_correctly(restored)
+        self.assertEqual(restored.voyage['pos'], pos + 1)
+
+        # Moving on while a problem is still due brings a new problem, not a blank one.
+        restored.voyage['phase'] = 'solve'
+        restored.answer_pending = True
+        restored.advance_problem()
+        self.assertRegex(restored.question, r'^\d+ × \d+ = \?$')
+
     def test_story_voyage_plays_to_the_end(self):
         import json
         import random
@@ -921,7 +951,7 @@ class QuizProgressTests(unittest.TestCase):
             self.story_quiz().restore_progress(old)
         # A decimal answer (like 8.0 grams) survives a refresh instead of wiping the voyage.
         decimal = copy.deepcopy(self.storage['test'])
-        decimal.update(solution='8.0', voyage=restored.voyage | {'phase': 'boss'})
+        decimal.update(question='How many grams? 8 g', solution='8.0', voyage=restored.voyage | {'phase': 'boss'})
         back = self.story_quiz()
         back.restore_progress(decimal)
         self.assertEqual(back.solution, 8.0)

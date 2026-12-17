@@ -687,8 +687,8 @@ class MathQuizGame:
         return "".join(svg_parts)
 
     def check_answer(self):
-        if self.answer_pending or not self.in_play or self.choosing:
-            return
+        if self.answer_pending or not self.in_play or self.choosing or self.solution is None:
+            return  # nothing to answer: never count it as a miss
         user_input = self.input_text.strip()
         if self.symbol == "percent":
             user_input = user_input.replace("$", "").replace("%", "").replace(",", "")
@@ -906,7 +906,7 @@ class MathQuizGame:
         if self.story:
             if self.voyage["phase"] == "done":
                 self.end_game()
-            elif self.voyage["phase"] == "boss":
+            elif self.voyage["phase"] in ("boss", "solve"):  # "solve": a problem is still due, so never a blank one
                 self.generate_problem()
             else:
                 self.clear_problem()  # wait for her to pick the next route
@@ -978,6 +978,10 @@ class MathQuizGame:
         if self.answer_pending:
             self.advance_problem()
             return
+        if self.story and self.voyage["phase"] in ("solve", "boss") and (self.solution is None or not self.question):
+            # A problem is due but none was saved: give her one instead of an empty screen she can't answer.
+            self.generate_problem()
+            self.save_progress()
         self.feedback = ""  # pick up quietly where she left off
         if self.symbol == "ruler":
             self.question_svg = handlers.ruler.build_ruler_svg(int(self.solution * 16))
@@ -1548,8 +1552,8 @@ app.add_static_files('/learn', LEARN_DIR)
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
 #(15, "autumn", ["lcm", "gcf", "percent"])
 make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain", "geometry"])
-# Molly practices the 3s, 4s, 5s and 6s: each problem picks one table, times 1 through 10, on either side.
-# The 7s are 60% of problems (15 of every 25); the 2s through 6s share the rest evenly, 8% each.
+# Molly practices the 2s through 8s: each problem picks one table, times 2 through 10, on either side.
+# The 8s are 60% of problems (18 of every 30); the 2s through 7s share the rest evenly, about 7% each.
 make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 18}, multiplication_range=(2, 10))
 
 
