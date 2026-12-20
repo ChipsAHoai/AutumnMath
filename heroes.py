@@ -1,11 +1,13 @@
 """Story theme: anime superheroes (Autumn and Molly, with their sidekicks) dash across a winter city to the villain's lair.
 
 Same names as pirates.py and space.py (see story.py for the engine). Characters are drawn as SVG in a
-120 x 160 box, standing at y = 150. Autumn and Molly are drawn from a family photo (Autumn's cream knit beanie
-with colored pom-poms, Molly's green one), wearing Vietnamese áo dài: Autumn's golden with autumn leaves,
-Molly's icy blue with snowflakes.
+120 x 160 box, standing at y = 150. Autumn and Molly are drawn from a family photo in a soft anime style, with a
+braid across the top of their long hair and a flower and ribbon on one side, wearing Vietnamese áo dài:
+Autumn's golden with autumn leaves, Molly's icy blue with snowflakes.
 """
-from story_art import PROPS, SHADOW, angry_eyes, beanie, person_art
+import math
+
+from story_art import PROPS, SHADOW, angry_eyes, person_art
 
 ID = "heroes"
 TITLE = "Heroes"
@@ -85,10 +87,11 @@ _HOOT = (SHADOW +
          '<path d="M94 60 L108 54 L104 66 Z" fill="#dc2626"/>'
          '<circle cx="60" cy="55" r="4" fill="#fde047"/>')
 
-def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants, shoes, motif, hat, brim, poms,
+def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants, shoes, motif, flower, flower_center,
                ribbon, clip, prop):
-    """A soft-shaded anime girl in a Vietnamese áo dài and a pom-pom beanie, in the 120 x 160 box.
-    uid keeps her gradient ids apart from the other girl's on the same page. clip: "leaf" or "snowflake"."""
+    """A soft-shaded anime girl in a Vietnamese áo dài, in the 120 x 160 box: long hair with a braid across the top,
+    a flower and a ribbon on one side and a little clip ("leaf" or "snowflake") on the other.
+    uid keeps her gradient ids apart from the other girl's on the same page."""
     skin, skin_shade, line = "#fde7d6", "#f4c8b0", "#3b2433"
     g = {k: f"{k}-{uid}" for k in ("hair", "iris", "silk", "blush", "skin")}
     out = [f'<defs>'
@@ -178,26 +181,51 @@ def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants
             '<path d="M57.4 75.2 Q60 77.6 62.6 75.2" stroke="#c0566b" stroke-width="1.3" fill="none" stroke-linecap="round"/>'
             '<path d="M58.6 76.2 Q60 77.2 61.4 76.2" stroke="#f9a8b8" stroke-width="1" fill="none" stroke-linecap="round"/>',
             # side locks framing the face, tied with ribbons
-            f'<path d="M38 44 Q33 68 36 92 Q37 102 40 108 Q42 96 41 82 Q41 62 42 50 Z" fill="{hair_fill}"/>'
-            f'<path d="M82 44 Q87 68 84 92 Q83 102 80 108 Q78 96 79 82 Q79 62 78 50 Z" fill="{hair_fill}"/>',
-            f'<path d="M36 90 l-5 -3 l1 6 Z M36 90 l5 -3 l-1 6 Z" fill="{ribbon}"/><circle cx="36" cy="90" r="1.6" fill="{ribbon}"/>'
-            f'<path d="M35 91 Q31 100 33 106 M37 91 Q39 99 38 104" stroke="{ribbon}" stroke-width="1.3" fill="none" stroke-linecap="round"/>'
-            f'<path d="M84 90 l-5 -3 l1 6 Z M84 90 l5 -3 l-1 6 Z" fill="{ribbon}"/><circle cx="84" cy="90" r="1.6" fill="{ribbon}"/>'
-            f'<path d="M83 91 Q81 99 82 104 M85 91 Q89 100 87 106" stroke="{ribbon}" stroke-width="1.3" fill="none" stroke-linecap="round"/>',
+            f'<path d="M38 44 Q34 70 36 96 Q37 108 39 116 Q42 102 41 86 Q41 64 42 50 Z" fill="{hair_fill}"/>'
+            f'<path d="M82 44 Q86 70 84 96 Q83 108 81 116 Q78 102 79 86 Q79 64 78 50 Z" fill="{hair_fill}"/>'
+            f'<path d="M39 60 Q38 86 39 110 M81 60 Q82 86 81 110" stroke="{shine}" stroke-width=".7" fill="none" opacity=".7"/>',
             # bangs: fine pointed strands, a few loose hairs, and a shine ring
-            f'<path d="M37 52 Q35 30 60 28 Q85 30 83 52 L81.5 45 L80 55 L77 42 L74 53 L70.5 40 L67.5 52 L64 38 L61 51 '
-            f'L58 38 L55 51 L51.5 40 L48.5 53 L45 42 L42 55 L40 45 Z" fill="{hair_fill}"/>',
-            f'<path d="M60 38 Q59.4 46 58.4 53 M66 40 Q67 48 68.6 55" stroke="{hair}" stroke-width=".8" fill="none"/>',
-            f'<path d="M44 42 Q52 37.5 59 38.5 M62 38.5 Q69 37.5 76 42" stroke="#fff" stroke-width="1.6" fill="none" '
-            'stroke-linecap="round" opacity=".45"/>']
+            f'<path d="M37 54 Q35 28 60 26 Q85 28 83 54 L81.6 47 L80.4 56 L78 45 L76 54 L73.6 44 L71.8 53.5 L69 43 L67.4 53 '
+            f'L64.4 42 L63 52.5 L60.4 42 L58.6 52.5 L56 42 L54.4 53 L51.6 43 L49.6 53.5 L47 44 L45 54 L42.6 45 L40.4 56 L39 47 Z" '
+            f'fill="{hair_fill}"/>',
+            f'<path d="M58 42 Q57 50 55.6 57 M65 43 Q66.4 50 68 56.6" stroke="{hair}" stroke-width=".7" fill="none"/>',
+            f'<path d="M43 40 Q52 35 59 36 M62 36 Q70 35 77 40" stroke="#fff" stroke-width="1.2" fill="none" '
+            'stroke-linecap="round" opacity=".25"/>']
+    # a braid across the top of her head, from one temple to the other; the bangs come out from under it
+    def bez(t):
+        return ((1 - t) ** 2 * 37 + 2 * (1 - t) * t * 60 + t * t * 83,
+                (1 - t) ** 2 * 47 + 2 * (1 - t) * t * 0 + t * t * 45)
+    plaits = []
+    for i in range(13):
+        t = 0.04 + i * 0.077
+        (x, y), (x2, y2) = bez(t), bez(t + 0.01)
+        angle = math.degrees(math.atan2(y2 - y, x2 - x)) + (35 if i % 2 else -35)
+        plaits.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="4.2" ry="2.5" transform="rotate({angle:.0f} {x:.1f} {y:.1f})" '
+                      f'fill="{shine}" stroke="{hair}" stroke-width=".9"/>'
+                      f'<ellipse cx="{x:.1f}" cy="{y - .6:.1f}" rx="2" ry=".8" transform="rotate({angle:.0f} {x:.1f} {y:.1f})" '
+                      f'fill="#fff" opacity=".22"/>')
+    out.append("".join(plaits))
+    # the flower and ribbon on her left side, with long tails falling down over her hair
+    fx, fy = 39, 43
+    out.append(f'<path d="M{fx - 1} {fy + 3} Q{fx - 8} {fy + 22} {fx - 4} {fy + 40} Q{fx - 9} {fy + 52} {fx - 7} {fy + 62}" '
+               f'stroke="{ribbon}" stroke-width="2" fill="none" stroke-linecap="round"/>'
+               f'<path d="M{fx + 1} {fy + 3} Q{fx - 2} {fy + 20} {fx + 2} {fy + 34} Q{fx - 1} {fy + 44} {fx + 1} {fy + 52}" '
+               f'stroke="{ribbon}" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+               f'<path d="M{fx} {fy + 3} q-7 -3 -6 4 q4 1 6 -4 Z M{fx} {fy + 3} q5 -5 7 1 q-4 2 -7 -1 Z" fill="{ribbon}"/>')
+    out.append("".join(f'<ellipse cx="{fx + 4 * math.cos(a):.1f}" cy="{fy + 4 * math.sin(a):.1f}" rx="3.6" ry="2.6" '
+                       f'transform="rotate({math.degrees(a):.0f} {fx + 4 * math.cos(a):.1f} {fy + 4 * math.sin(a):.1f})" '
+                       f'fill="{flower}" stroke="#000" stroke-opacity=".12" stroke-width=".6"/>'
+                       for a in (k * 2 * math.pi / 5 - math.pi / 2 for k in range(5)))
+               + f'<circle cx="{fx}" cy="{fy}" r="2.2" fill="{flower_center}"/>'
+                 f'<circle cx="{fx - .6}" cy="{fy - .6}" r=".7" fill="#fff" opacity=".7"/>')
+    # a little clip on the other side
     if clip == "leaf":
-        out.append('<g transform="translate(77 47) rotate(25)"><path d="M0 -5 L1.5 -1.5 L5 -2.5 L3 1 L4.5 3 L0 2.4 '
+        out.append('<g transform="translate(79 47) rotate(25)"><path d="M0 -5 L1.5 -1.5 L5 -2.5 L3 1 L4.5 3 L0 2.4 '
                    'L-4.5 3 L-3 1 L-5 -2.5 L-1.5 -1.5 Z" fill="#ea580c" stroke="#9a3412" stroke-width=".6"/>'
                    '<path d="M0 2.4 V6" stroke="#9a3412" stroke-width=".8"/></g>')
     elif clip == "snowflake":
-        out.append('<g transform="translate(77 47)" stroke="#e0f2fe" stroke-width="1.3" stroke-linecap="round">'
-                   '<path d="M0 -4.6 V4.6 M-4 -2.3 L4 2.3 M-4 2.3 L4 -2.3"/></g><circle cx="77" cy="47" r="1.2" fill="#7dd3fc"/>')
-    out.append(f'<g transform="translate(15.6 3) scale(.74)">{beanie(hat, poms, brim)}</g>')
+        out.append('<g transform="translate(79 47)" stroke="#e0f2fe" stroke-width="1.3" stroke-linecap="round">'
+                   '<path d="M0 -4.6 V4.6 M-4 -2.3 L4 2.3 M-4 2.3 L4 -2.3"/></g><circle cx="79" cy="47" r="1.2" fill="#7dd3fc"/>')
     return "".join(out)
 
 
@@ -207,16 +235,14 @@ CREW = {
                "Whips up a whirlwind of golden autumn leaves that lifts the whole team into the sky.",
                anime_girl("autumn", hair="#1f1418", shine="#4a3a5e", eyes="#7a4a2a", eyes_light="#d49a5a",
                           silk="#f2a93b", silk_light="#fcd77f", trim="#9a3412", pants="#fffaf0", shoes="#b45309",
-                          motif="leaves", hat="#e9e0cf", brim=None,
-                          poms=("#2a9d8f", "#d97706", "#b45309", "#1e3a5f", "#c2410c"),
-                          ribbon="#f59e0b", clip="leaf", prop="leaf_storm")),
+                          motif="leaves", flower="#fb923c", flower_center="#fde047", ribbon="#f59e0b", clip="leaf",
+                          prop="leaf_storm")),
     "molly": ("Molly, the Twinkle Frost", "Molly", "Frost hero",
               "Throws sparkly snowflake stars that freeze any trouble right where it is.",
               anime_girl("molly", hair="#1f1418", shine="#3f4a6e", eyes="#6b4a3a", eyes_light="#c8956a",
                          silk="#6cc7f5", silk_light="#c7ecff", trim="#0369a1", pants="#f8fafc", shoes="#0284c7",
-                         motif="snowflakes", hat="#2f9e4f", brim="#278a44",
-                         poms=("#f472b6", "#facc15", "#60a5fa", "#fb923c", "#a78bfa"),
-                         ribbon="#38bdf8", clip="snowflake", prop="twinkle_frost")),
+                         motif="snowflakes", flower="#e0f2fe", flower_center="#38bdf8", ribbon="#38bdf8", clip="snowflake",
+                         prop="twinkle_frost")),
     "cocoa": ("Cocoa", "Cocoa", "Sidekick, a hot cocoa cup", "One warm sip and no hero ever gives up.", _COCOA),
     "kumo": ("Kumo", "Kumo", "Cloud kitten", "Puffs up into a fluffy cloud the heroes can fly on.", _KUMO),
     "hoot": ("Sensei Hoot", "Hoot", "Hero teacher, wise owl", "Knows every secret shortcut in the city.", _HOOT),
@@ -454,7 +480,7 @@ DIRECTIONS = ["up", "down", "left", "right"]
 ADVENTURES = [
     dict(emoji="🥋", label="battle {foe} on the rooftops",
          scene="{foe} jumps out on the rooftops and challenges {captain} to a hero battle! Solve this to power up a special move.",
-         worse=["{foe} dodges and sticks out their tongue!", "A blast from {foe} knocks {captain}'s beanie sideways!"],
+         worse=["{foe} dodges and sticks out their tongue!", "A blast from {foe} knocks {captain}'s hair ribbon sideways!"],
          win="Kapow! {captain}'s special move sends {foe} flying into a pile of soft laundry.",
          lucky="{foe} trips over their own cape and gives up! You skip a problem!"),
     dict(emoji="💨", label="surf the wind over {place}",
