@@ -2,9 +2,15 @@
 
 Same names as pirates.py and space.py (see story.py for the engine). Characters are drawn as SVG in a
 120 x 160 box, standing at y = 150. Autumn and Molly are cut out of the family's anime picture (art/autumn.webp
-and art/molly.webp): Autumn in a pink lotus áo dài, Molly in a teal cherry-blossom áo dài.
+and art/molly.webp): Autumn in a pink lotus áo dài, Molly in a teal cherry-blossom áo dài. Any other hero or
+villain with a picture in art/ (art_id of their name, e.g. art/cocoa.webp, art/professor-gloom.webp) uses it
+in place of the drawing.
 """
+from pathlib import Path
+
 from story_art import SHADOW, angry_eyes, person_art
+
+ART_DIR = Path(__file__).resolve().parent / "art"
 
 ID = "heroes"
 TITLE = "Heroes"
@@ -89,6 +95,16 @@ def portrait(name):
     return ('<ellipse cx="60" cy="151" rx="26" ry="4" fill="rgba(0,0,0,.2)"/>'
             f'<image href="/art/{name}.webp" x="0" y="0" width="120" height="152" preserveAspectRatio="xMidYMax meet"/>')
 
+
+def art_id(name):
+    """The file name a character's picture goes under in art/: "Professor Gloom" -> "professor-gloom"."""
+    return "-".join(name.lower().replace("the ", "").split())
+
+
+def picture_or(name, drawn):
+    """The character's anime picture if art/<name>.webp exists, otherwise the drawn SVG."""
+    return portrait(name) if (ART_DIR / f"{name}.webp").exists() else drawn
+
 # id: (full name, short name, job, power, look)
 CREW = {
     "autumn": ("Autumn, the Leaf Storm", "Autumn", "Wind hero",
@@ -97,9 +113,9 @@ CREW = {
     "molly": ("Molly, the Twinkle Frost", "Molly", "Frost hero",
               "Throws sparkly snowflake stars that freeze any trouble right where it is.",
               portrait("molly")),
-    "cocoa": ("Cocoa", "Cocoa", "Sidekick, a hot cocoa cup", "One warm sip and no hero ever gives up.", _COCOA),
-    "kumo": ("Kumo", "Kumo", "Cloud kitten", "Puffs up into a fluffy cloud the heroes can fly on.", _KUMO),
-    "hoot": ("Sensei Hoot", "Hoot", "Hero teacher, wise owl", "Knows every secret shortcut in the city.", _HOOT),
+    "cocoa": ("Cocoa", "Cocoa", "Sidekick, a hot cocoa cup", "One warm sip and no hero ever gives up.", picture_or("cocoa", _COCOA)),
+    "kumo": ("Kumo", "Kumo", "Cloud kitten", "Puffs up into a fluffy cloud the heroes can fly on.", picture_or("kumo", _KUMO)),
+    "hoot": ("Sensei Hoot", "Hoot", "Hero teacher, wise owl", "Knows every secret shortcut in the city.", picture_or("hoot", _HOOT)),
 }
 DEFAULT_CAPTAIN = "autumn"
 
@@ -183,6 +199,7 @@ VILLAINS = [
      '<rect x="102" y="72" width="16" height="5" rx="2" fill="#fff" stroke="#d6d3d1" stroke-width="1.5"/>'
      '<path d="M50 60 Q60 44 70 60" fill="#a16207"/>'),
 ]
+VILLAINS = [(name, what, picture_or(art_id(name), art)) for name, what, art in VILLAINS]
 
 
 # ---------- THE STORY ----------
