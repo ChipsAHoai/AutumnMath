@@ -5,7 +5,7 @@ Same names as pirates.py and space.py (see story.py for the engine). Characters 
 with colored pom-poms, Molly's green one), wearing Vietnamese áo dài: Autumn's golden with autumn leaves,
 Molly's icy blue with snowflakes.
 """
-from story_art import SHADOW, angry_eyes, person_art
+from story_art import PROPS, SHADOW, angry_eyes, beanie, person_art
 
 ID = "heroes"
 TITLE = "Heroes"
@@ -27,7 +27,6 @@ def _sparkle(x, y, r, fill):
 
 
 # ---------- THE HEROES ----------
-_SKIN = "#f7d7bf"
 _HAIR = "#1f1418"
 
 _COCOA = (SHADOW +
@@ -86,21 +85,94 @@ _HOOT = (SHADOW +
          '<path d="M94 60 L108 54 L104 66 Z" fill="#dc2626"/>'
          '<circle cx="60" cy="55" r="4" fill="#fde047"/>')
 
+def anime_girl(uid, hair, shine, eyes, silk, trim, pants, shoes, motif, hat, brim, poms, prop):
+    """An anime-style girl in a Vietnamese áo dài and a pom-pom beanie, in the 120 x 160 box.
+    uid keeps her gradient ids apart from the other girl's on the same page."""
+    skin, blush, line = "#fbe0cc", "#f9a8b8", "#3a2230"
+    iris = f"eye-{uid}"
+    out = [f'<defs><linearGradient id="{iris}" x1="0" y1="0" x2="0" y2="1">'
+           f'<stop offset="0" stop-color="#1b1020"/><stop offset=".45" stop-color="{eyes}"/>'
+           f'<stop offset="1" stop-color="#f5d0a9"/></linearGradient></defs>',
+           '<ellipse cx="60" cy="152" rx="26" ry="4.5" fill="rgba(0,0,0,.2)"/>',
+           # long hair behind, ending in pointed locks that flow out to the sides
+           f'<path d="M34 44 Q30 18 60 16 Q90 18 86 44 Q94 80 92 112 L96 128 L86 120 L84 134 L76 122 L70 132 L64 120 '
+           f'L56 132 L50 120 L44 132 L36 120 L34 134 L28 122 L24 128 Q28 104 28 80 Q28 60 34 44 Z" fill="{hair}"/>',
+           f'<path d="M40 70 Q36 100 42 124 M80 70 Q84 100 78 124" stroke="{shine}" stroke-width="1.6" fill="none" opacity=".5"/>']
+    # the áo dài: back panel, wide silk pants, tunic with a slim waist and long front panel
+    pattern = ""
+    if motif == "leaves":
+        pattern = "".join(f'<g transform="translate({x} {y}) rotate({r})"><path d="M0 -3.6 Q3 0 0 3.6 Q-3 0 0 -3.6 Z" '
+                          f'fill="{c}"/></g>' for x, y, r, c in
+                          ((54, 102, 30, "#c2410c"), (66, 108, -30, "#b91c1c"), (56, 124, 60, "#c2410c"),
+                           (64, 132, -20, "#b91c1c"), (60, 116, 10, "#ea580c"), (58, 140, 40, "#c2410c")))
+    elif motif == "snowflakes":
+        pattern = "".join(f'<g stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".95">'
+                          f'<path d="M{x - 3} {y} h6 M{x - 1.5} {y - 2.6} l3 5.2 M{x + 1.5} {y - 2.6} l-3 5.2"/></g>'
+                          for x, y in ((54, 102), (66, 108), (56, 124), (64, 132), (60, 116), (58, 140)))
+    out += [f'<path d="M50 112 Q42 132 38 146 Q60 150 82 146 Q78 132 70 112 Z" fill="{silk}" opacity=".8"/>',
+            f'<path d="M51 116 L44 147 L58 147 L60 130 L62 147 L76 147 L69 116 Z" fill="{pants}"/>',
+            f'<path d="M48 148 Q52 144 57 148 Z M63 148 Q68 144 72 148 Z" fill="{shoes}"/>'
+            f'<ellipse cx="52" cy="148.5" rx="6" ry="2.2" fill="{shoes}"/><ellipse cx="68" cy="148.5" rx="6" ry="2.2" fill="{shoes}"/>',
+            # left arm hangs down in a long fitted sleeve
+            f'<path d="M48 94 Q40 108 42 124" stroke="{silk}" stroke-width="7" stroke-linecap="round" fill="none"/>'
+            f'<circle cx="42" cy="126" r="3.4" fill="{skin}"/>',
+            f'<path d="M48 92 Q60 88 72 92 L70 106 Q66 112 67 116 L70 143 Q60 146 50 143 L53 116 Q54 112 50 106 Z" fill="{silk}"/>',
+            f'<path d="M53 116 L50 143 M67 116 L70 143" stroke="{trim}" stroke-opacity=".35" stroke-width="1"/>',
+            f'<path d="M60 92 Q66 93 71 98" stroke="{trim}" stroke-width="1.4" fill="none"/>'
+            f'<circle cx="65" cy="94" r="1" fill="{trim}"/><circle cx="69" cy="96.5" r="1" fill="{trim}"/>',
+            pattern,
+            # right arm raised, using her power
+            f'<path d="M71 94 Q82 98 88 104" stroke="{silk}" stroke-width="7" stroke-linecap="round" fill="none"/>',
+            PROPS[prop], f'<circle cx="90" cy="105" r="3.6" fill="{skin}"/>',
+            # neck and mandarin collar
+            f'<rect x="56" y="80" width="8" height="10" fill="{skin}"/><path d="M56 86 Q60 89 64 86" stroke="#e8b9a0" stroke-width="1.2" fill="none"/>',
+            f'<rect x="54" y="86" width="12" height="7" rx="2" fill="{silk}" stroke="{trim}" stroke-width="1.3"/>',
+            # face: narrow, with a pointed chin
+            f'<path d="M38 48 Q38 72 50 80 Q56 85 60 86 Q64 85 70 80 Q82 72 82 48 Q82 30 60 30 Q38 30 38 48 Z" fill="{skin}"/>',
+            f'<path d="M38 52 Q34 54 36 60 Q38 62 40 60 Z M82 52 Q86 54 84 60 Q82 62 80 60 Z" fill="{skin}"/>']
+    # big glossy anime eyes: a crescent lash line, thick and flicked at the outer corner, thin at the inner one
+    for cx, flip in ((48, -1), (72, 1)):
+        cy, ix, ox = 62, cx - 6.8 * flip, cx + 7.6 * flip
+        out.append(f'<ellipse cx="{cx}" cy="{cy + .5}" rx="6.9" ry="8.8" fill="#fff"/>'
+                   f'<ellipse cx="{cx + .4 * flip}" cy="{cy + 1.2}" rx="6.3" ry="8.4" fill="url(#{iris})"/>'
+                   f'<ellipse cx="{cx + .4 * flip}" cy="{cy + 2}" rx="2.9" ry="4" fill="#1b1020"/>'
+                   f'<ellipse cx="{cx - 2.2 * flip}" cy="{cy - 2.4}" rx="2.6" ry="3.4" fill="#fff"/>'
+                   f'<circle cx="{cx + 2.6 * flip}" cy="{cy + 5.4}" r="1.4" fill="#fff"/>'
+                   f'<circle cx="{cx - 3 * flip}" cy="{cy + 4.6}" r=".8" fill="#fff" opacity=".8"/>'
+                   f'<path d="M{ix} {cy - 4.5} Q{cx} {cy - 12.5} {ox} {cy - 4.5} L{ox + 3.6 * flip} {cy - 7} '
+                   f'L{ox + .8 * flip} {cy - 1.2} Q{cx} {cy - 10} {ix} {cy - 3.4} Z" fill="{line}"/>'
+                   f'<path d="M{cx - 3.6} {cy + 9.6} Q{cx} {cy + 10.6} {cx + 3.6} {cy + 9.6}" stroke="{line}" stroke-width=".9" '
+                   f'fill="none" opacity=".5"/>')
+    out += [f'<ellipse cx="43" cy="74" rx="5" ry="2.6" fill="{blush}" opacity=".55"/>'
+            f'<ellipse cx="77" cy="74" rx="5" ry="2.6" fill="{blush}" opacity=".55"/>'
+            '<path d="M40 74 l2 -2.4 M43 74 l2 -2.4 M46 74 l2 -2.4 M74 74 l2 -2.4 M77 74 l2 -2.4 M80 74 l2 -2.4" '
+            'stroke="#f472b6" stroke-width=".9" stroke-linecap="round" opacity=".7"/>',
+            '<path d="M60 72 l-.8 2" stroke="#d99a86" stroke-width="1.1" stroke-linecap="round"/>',
+            '<path d="M56.5 77.5 Q60 82 63.5 77.5 Z" fill="#b4234a"/><path d="M58 79.6 Q60 81.4 62 79.6 Q60 79 58 79.6 Z" fill="#fb7185"/>',
+            # bangs in pointed strands, side locks framing the face, and a shine across the top
+            f'<path d="M36 52 Q34 30 60 28 Q86 30 84 52 L82 46 L80 56 L76 42 L72 54 L68 40 L64 52 L60 38 L56 52 L52 40 '
+            f'L48 54 L44 42 L40 56 L38 46 Z" fill="{hair}"/>',
+            f'<path d="M37 46 Q32 70 36 96 Q37 104 41 108 Q38 90 40 72 Q41 58 40 50 Z" fill="{hair}"/>'
+            f'<path d="M83 46 Q88 70 84 96 Q83 104 79 108 Q82 90 80 72 Q79 58 80 50 Z" fill="{hair}"/>',
+            f'<path d="M44 40 Q52 35 60 36 M62 36 Q70 35 76 40" stroke="{shine}" stroke-width="2" fill="none" '
+            'stroke-linecap="round" opacity=".7"/>',
+            # the pom-pom beanie, sized to the anime head
+            f'<g transform="translate(15.6 3) scale(.74)">{beanie(hat, poms, brim)}</g>']
+    return "".join(out)
+
+
 # id: (full name, short name, job, power, look)
 CREW = {
     "autumn": ("Autumn, the Leaf Storm", "Autumn", "Wind hero",
                "Whips up a whirlwind of golden autumn leaves that lifts the whole team into the sky.",
-               dict(skin=_SKIN, hair=_HAIR, cut="long", eyes="#5b3a29", outfit="aodai", shirt="#f5b83d",
-                    trim="#9a3412", motif="leaves", pants="#fffaf0", boots="#b45309", belt=False,
-                    hat="beanie", hat_color="#e9e0cf", poms=("#2a9d8f", "#d97706", "#b45309", "#1e3a5f", "#c2410c"),
-                    prop="leaf_storm", grin=True)),
+               anime_girl("autumn", hair=_HAIR, shine="#6b5a7a", eyes="#7a4a2a", silk="#f5b83d", trim="#9a3412",
+                          pants="#fffaf0", shoes="#b45309", motif="leaves", hat="#e9e0cf", brim=None,
+                          poms=("#2a9d8f", "#d97706", "#b45309", "#1e3a5f", "#c2410c"), prop="leaf_storm")),
     "molly": ("Molly, the Twinkle Frost", "Molly", "Frost hero",
               "Throws sparkly snowflake stars that freeze any trouble right where it is.",
-              dict(skin=_SKIN, hair=_HAIR, cut="long", eyes="#5b3a29", outfit="aodai", shirt="#7dd3fc",
-                   trim="#0369a1", motif="snowflakes", pants="#f8fafc", boots="#0284c7", belt=False,
-                   hat="beanie", hat_color="#2f9e4f", brim="#278a44",
-                   poms=("#f472b6", "#facc15", "#60a5fa", "#fb923c", "#a78bfa"),
-                   prop="twinkle_frost", grin=True)),
+              anime_girl("molly", hair=_HAIR, shine="#5a6a8a", eyes="#6b4a3a", silk="#7dd3fc", trim="#0369a1",
+                         pants="#f8fafc", shoes="#0284c7", motif="snowflakes", hat="#2f9e4f", brim="#278a44",
+                         poms=("#f472b6", "#facc15", "#60a5fa", "#fb923c", "#a78bfa"), prop="twinkle_frost")),
     "cocoa": ("Cocoa", "Cocoa", "Sidekick, a hot cocoa cup", "One warm sip and no hero ever gives up.", _COCOA),
     "kumo": ("Kumo", "Kumo", "Cloud kitten", "Puffs up into a fluffy cloud the heroes can fly on.", _KUMO),
     "hoot": ("Sensei Hoot", "Hoot", "Hero teacher, wise owl", "Knows every secret shortcut in the city.", _HOOT),
