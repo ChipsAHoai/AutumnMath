@@ -1552,6 +1552,7 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
 
 ui.add_head_html(APP_FONTS_HTML, shared=True)
 app.add_static_files('/learn', LEARN_DIR)
+app.add_static_files('/art', Path(__file__).resolve().parent / 'art')  # hero pictures
 
 # ---------- REGISTER QUIZ PAGES ----------
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
