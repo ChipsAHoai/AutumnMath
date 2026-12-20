@@ -3,12 +3,12 @@
 Same names as pirates.py and space.py (see story.py for the engine). Characters are drawn as SVG in a
 120 x 160 box, standing at y = 150. Autumn and Molly are cut out of the family's anime picture (art/autumn.webp
 and art/molly.webp): Autumn in a pink lotus áo dài, Molly in a teal cherry-blossom áo dài. Any other hero or
-villain with a picture in art/ (art_id of their name, e.g. art/cocoa.webp, art/professor-gloom.webp) uses it
+villain with a picture in art/ (art_id of their name, e.g. art/cocoa.webp, art/baron-blackout.webp) uses it
 in place of the drawing.
 """
 from pathlib import Path
 
-from story_art import SHADOW, angry_eyes, person_art
+from story_art import SHADOW, person_art
 
 ART_DIR = Path(__file__).resolve().parent / "art"
 
@@ -97,7 +97,7 @@ def portrait(name):
 
 
 def art_id(name):
-    """The file name a character's picture goes under in art/: "Professor Gloom" -> "professor-gloom"."""
+    """The file name a character's picture goes under in art/: "the Number Queen" -> "number-queen"."""
     return "-".join(name.lower().replace("the ", "").split())
 
 
@@ -127,79 +127,14 @@ def crew_art(crew_id: str) -> str:
 
 # ---------- THE VILLAINS ----------
 # (name, what they do, art)
-VILLAINS = [
-    ("Professor Gloom", "A storm cloud in a lab coat who rains on every party.", SHADOW +
-     '<path d="M36 148 L42 100 L78 100 L84 148 Z" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>'
-     '<path d="M60 100 L54 148 M60 100 L66 148" stroke="#cbd5e1" stroke-width="2"/>'
-     '<rect x="44" y="112" width="10" height="6" rx="1" fill="#38bdf8"/>'
-     '<g fill="#475569"><circle cx="34" cy="70" r="20"/><circle cx="58" cy="56" r="26"/><circle cx="84" cy="68" r="20"/>'
-     '<ellipse cx="60" cy="84" rx="40" ry="18"/></g>'
-     '<g fill="#64748b"><circle cx="50" cy="48" r="10"/><circle cx="76" cy="58" r="8"/></g>'
-     + angry_eyes(74, 48, 72, "#fde047") +
-     '<path d="M50 88 Q60 82 70 88" stroke="#1e293b" stroke-width="3" fill="none"/>'
-     '<circle cx="48" cy="74" r="9" fill="none" stroke="#e2e8f0" stroke-width="2.5"/>'
-     '<circle cx="72" cy="74" r="9" fill="none" stroke="#e2e8f0" stroke-width="2.5"/>'
-     '<path d="M30 100 l-4 10 M40 104 l-4 10 M80 104 l-4 10 M90 100 l-4 10" stroke="#60a5fa" stroke-width="3" '
-     'stroke-linecap="round"/>'
-     '<path d="M96 36 L86 56 L96 56 L88 76" stroke="#fde047" stroke-width="4" fill="none" stroke-linejoin="round"/>'),
-    ("Baron Blackout", "Sneaks through the city at night and steals all the lights.", SHADOW +
-     '<path d="M24 148 Q26 92 60 84 Q94 92 96 148 Z" fill="#1e1b4b"/>'
-     '<path d="M24 148 Q30 110 44 98 L60 140 L76 98 Q90 110 96 148 Z" fill="#7c3aed" opacity=".6"/>'
-     '<circle cx="60" cy="66" r="22" fill="#e0e7ff"/>'
-     '<path d="M36 62 Q60 52 84 62 L82 72 Q60 64 38 72 Z" fill="#111827"/>'
-     '<ellipse cx="50" cy="66" rx="4.5" ry="3.5" fill="#facc15"/><ellipse cx="70" cy="66" rx="4.5" ry="3.5" fill="#facc15"/>'
-     '<path d="M52 80 Q60 76 68 80" stroke="#312e81" stroke-width="3" fill="none"/>'
-     '<path d="M58 80 l2 6 l2 -6" fill="#fff"/>'
-     '<rect x="40" y="38" width="40" height="8" rx="2" fill="#111827"/><rect x="46" y="12" width="28" height="28" rx="3" fill="#111827"/>'
-     '<rect x="46" y="32" width="28" height="5" fill="#7c3aed"/>'
-     '<path d="M96 100 L106 92 M100 110 L112 108" stroke="#111827" stroke-width="5" stroke-linecap="round"/>'
-     '<path d="M104 80 Q112 70 104 62 Q118 68 112 84 Z" fill="#111827"/>'
-     '<circle cx="100" cy="96" r="10" fill="#0f172a" stroke="#475569" stroke-width="2"/>'
-     '<path d="M94 96 h12" stroke="#facc15" stroke-width="1.5" opacity=".6"/>'),
-    ("Mecha Moth", "A giant robot moth that eats every light in sight.", SHADOW +
-     '<g opacity=".95"><ellipse cx="28" cy="80" rx="26" ry="34" fill="#a78bfa"/><ellipse cx="92" cy="80" rx="26" ry="34" fill="#a78bfa"/>'
-     '<ellipse cx="32" cy="124" rx="18" ry="20" fill="#8b5cf6"/><ellipse cx="88" cy="124" rx="18" ry="20" fill="#8b5cf6"/></g>'
-     '<g fill="#fde047"><circle cx="26" cy="74" r="9"/><circle cx="94" cy="74" r="9"/></g>'
-     '<g fill="#1e1b4b"><circle cx="26" cy="74" r="4"/><circle cx="94" cy="74" r="4"/>'
-     '<circle cx="32" cy="124" r="5"/><circle cx="88" cy="124" r="5"/></g>'
-     '<rect x="48" y="60" width="24" height="84" rx="12" fill="#64748b"/>'
-     '<g stroke="#334155" stroke-width="2"><path d="M48 92 H72 M48 106 H72 M48 120 H72"/></g>'
-     '<circle cx="60" cy="52" r="20" fill="#94a3b8"/>'
-     '<rect x="44" y="44" width="32" height="12" rx="6" fill="#dc2626"/>'
-     '<path d="M48 50 h24" stroke="#fca5a5" stroke-width="2"/>'
-     '<path d="M52 32 Q44 14 34 12 M68 32 Q76 14 86 12" stroke="#64748b" stroke-width="3" fill="none"/>'
-     '<circle cx="34" cy="12" r="4" fill="#22d3ee"/><circle cx="86" cy="12" r="4" fill="#22d3ee"/>'
-     '<path d="M52 66 l4 4 l4 -4 l4 4 l4 -4" stroke="#1e293b" stroke-width="2.5" fill="none"/>'),
-    ("Queen Thornia", "Grows tangly thorn vines over every road in the city.", SHADOW +
-     '<path d="M28 148 Q34 98 60 90 Q86 98 92 148 Z" fill="#166534"/>'
-     '<g stroke="#4ade80" stroke-width="3" fill="none" stroke-linecap="round">'
-     '<path d="M30 140 Q20 120 30 104 Q40 94 32 84"/><path d="M90 140 Q100 120 90 104 Q80 94 88 84"/></g>'
-     '<g fill="#86efac"><path d="M24 116 q-8 -4 -4 -10 q6 2 4 10 Z"/><path d="M96 116 q8 -4 4 -10 q-6 2 -4 10 Z"/></g>'
-     '<g fill="#f472b6"><circle cx="44" cy="124" r="5"/><circle cx="76" cy="116" r="5"/><circle cx="60" cy="136" r="4"/></g>'
-     '<circle cx="60" cy="66" r="22" fill="#d9f99d"/>'
-     + angry_eyes(66, 51, 69, "#a855f7") +
-     '<path d="M52 78 Q60 74 68 78" stroke="#14532d" stroke-width="3" fill="none"/>'
-     '<path d="M36 50 L40 26 L48 42 L54 20 L60 40 L66 20 L72 42 L80 26 L84 50 Q60 42 36 50 Z" fill="#15803d"/>'
-     '<g fill="#bbf7d0"><path d="M40 26 l-3 -4 l5 1 Z"/><path d="M54 20 l-2 -5 l4 2 Z"/><path d="M66 20 l2 -5 l-4 2 Z"/>'
-     '<path d="M80 26 l3 -4 l-5 1 Z"/></g>'
-     '<path d="M36 50 Q30 70 34 88 M84 50 Q90 70 86 88" stroke="#15803d" stroke-width="6" fill="none" stroke-linecap="round"/>'),
-    ("Gobble Goblin", "A greedy goblin who gobbles up all the hot cocoa in town.", SHADOW +
-     '<ellipse cx="44" cy="146" rx="12" ry="6" fill="#3f6212"/><ellipse cx="76" cy="146" rx="12" ry="6" fill="#3f6212"/>'
-     '<ellipse cx="60" cy="110" rx="40" ry="38" fill="#84cc16"/>'
-     '<ellipse cx="60" cy="122" rx="24" ry="20" fill="#bef264"/>'
-     '<path d="M22 70 L4 54 L28 62 Z M98 70 L116 54 L92 62 Z" fill="#84cc16"/>'
-     + angry_eyes(90, 46, 74, "#fb923c") +
-     '<path d="M38 108 Q60 132 82 108 Z" fill="#3f1d0b"/>'
-     '<path d="M44 109 l4 7 l4 -7 M68 109 l4 7 l4 -7" fill="#fff"/>'
-     '<path d="M16 114 Q4 104 10 94" stroke="#84cc16" stroke-width="9" stroke-linecap="round" fill="none"/>'
-     '<path d="M4 76 L16 76 L14 94 L6 94 Z" fill="#fafafa" stroke="#d6d3d1" stroke-width="1.5"/>'
-     '<rect x="2" y="72" width="16" height="5" rx="2" fill="#fff" stroke="#d6d3d1" stroke-width="1.5"/>'
-     '<path d="M104 114 Q116 104 110 94" stroke="#84cc16" stroke-width="9" stroke-linecap="round" fill="none"/>'
-     '<path d="M104 76 L116 76 L114 94 L106 94 Z" fill="#fafafa" stroke="#d6d3d1" stroke-width="1.5"/>'
-     '<rect x="102" y="72" width="16" height="5" rx="2" fill="#fff" stroke="#d6d3d1" stroke-width="1.5"/>'
-     '<path d="M50 60 Q60 44 70 60" fill="#a16207"/>'),
-]
-VILLAINS = [(name, what, picture_or(art_id(name), art)) for name, what, art in VILLAINS]
+VILLAINS = [(name, what, portrait(art_id(name))) for name, what in (
+    ("Baron Blackout", "Sneaks through the city at night and steals all the lights."),
+    ("Queen Thornia", "Grows tangly thorn vines and purple roses over every road in the city."),
+    ("Prince Icicle", "Freezes every street in the city into one big slippery ice rink."),
+    ("Witch Gloom", "Her crystal ball brews rain clouds over every party in town."),
+    ("Lord Chainlock", "Locks every door in the city with glowing green chains."),
+    ("the Number Queen", "Scrambles every number in the city so nothing adds up."),
+)]
 
 
 # ---------- THE STORY ----------
