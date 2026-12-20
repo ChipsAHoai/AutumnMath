@@ -125,7 +125,7 @@ body.am-noscroll { overflow: hidden; }
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; cursor: pointer;
   background: var(--am-surface); color: var(--am-ink); border: 2px solid var(--am-line); border-radius: 14px; font: inherit;
 }
-.am-stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.am-stories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .am-crew-card:hover { border-color: var(--am-cool-light); }
 .am-crew-card.on { border-color: var(--am-mark); box-shadow: 0 0 0 2px var(--am-mark); }
 .am-crew-card .am-title { text-align: center; line-height: 1.1; }
@@ -363,7 +363,7 @@ def _stored(key: str, default):
 
 
 def get_theme(name: str):
-    """The story theme module (pirates or space) a story kid last picked."""
+    """The story theme module (pirates, space or heroes) a story kid last picked."""
     return story.get_theme(_stored(f"theme_{name}", KIDS.get(name, {}).get("theme")))
 
 
@@ -378,7 +378,12 @@ def get_avatar(name: str) -> str:
     # A story kid's avatar is a crew member of the current theme, remembered for each theme.
     theme = get_theme(name)
     avatar = _stored(f"avatar_{name}_{theme.ID}", default)
-    return avatar if avatar in theme.CREW else default if default in theme.CREW else theme.DEFAULT_CAPTAIN
+    return avatar if avatar in theme.CREW else default if default in theme.CREW else own_captain(name, theme)
+
+
+def own_captain(name: str, theme) -> str:
+    """The captain a kid starts with in a theme: herself, if she's one of its heroes (see heroes.py)."""
+    return name if name in theme.CREW else theme.DEFAULT_CAPTAIN
 
 
 def avatar_html(name: str, height: int = 48) -> str:
@@ -1467,7 +1472,7 @@ def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_ran
                                             f'type=button aria-pressed={"true" if option is theme else "false"}').on(
                                             'click', lambda _, t=theme_id: pick_theme(t)):
                                         create_svg_container("").set_content(story.crew_svg(
-                                            chosen if option is theme else option.DEFAULT_CAPTAIN, 64))
+                                            chosen if option is theme else own_captain(name, option), 64))
                                         ui.label(f"{option.EMOJI} {option.TITLE}").classes("am-title text-lg")
                             ui.label("Pick your captain:").classes("text-lg")
                             with ui.element('div').classes("am-crew"):

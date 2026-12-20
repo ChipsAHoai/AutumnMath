@@ -17,7 +17,34 @@ HAIR = {
     "mane": lambda c: (f'<path d="M28 64 Q24 30 60 28 Q96 30 92 64 Q84 42 66 46 Q58 36 46 48 Q36 50 28 64 Z" fill="{c}"/>'
                        '<path d="M36 46 Q48 34 62 36" stroke="#ffd54f" stroke-width="4" fill="none" stroke-linecap="round"/>'
                        '<path d="M66 40 Q80 36 88 50" stroke="#7fd3ff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
+    # Anime bangs: pointed strands across the forehead (worn with "long" for long hair down the back).
+    "bangs": lambda c: f'<path d="M28 64 Q26 30 60 28 Q94 30 92 64 L87 52 L81 62 L74 48 L66 60 L60 47 L53 60 L46 48 L39 62 L33 52 Z" fill="{c}"/>',
 }
+
+
+def _long_hair_back(c):
+    """Long hair behind the head and shoulders, down to the waist."""
+    return f'<path d="M24 66 Q20 30 60 26 Q100 30 96 66 Q100 100 92 124 Q76 130 60 128 Q44 130 28 124 Q20 100 24 66 Z" fill="{c}"/>'
+
+
+def _long_hair_front(c):
+    """Locks of long hair framing the face and falling over the shoulders."""
+    return (f'<path d="M30 56 Q24 84 32 110 Q36 120 42 122 Q36 100 38 78 Q38 64 36 56 Z" fill="{c}"/>'
+            f'<path d="M90 56 Q96 84 88 110 Q84 120 78 122 Q84 100 82 78 Q82 64 84 56 Z" fill="{c}"/>')
+
+
+def beanie(c, poms=(), brim=None):
+    """A knit beanie with a ribbed brim and little colored pom-poms (a list of colors)."""
+    brim = brim or c
+    spots = [(44, 32), (60, 26), (76, 32), (36, 44), (52, 40), (68, 40), (84, 44)]
+    dots = "".join(f'<circle cx="{x}" cy="{y}" r="4.2" fill="{poms[i % len(poms)]}"/>'
+                   f'<circle cx="{x - 1.2}" cy="{y - 1.4}" r="1.3" fill="#fff" opacity=".5"/>'
+                   for i, (x, y) in enumerate(spots)) if poms else ""
+    knit = "".join(f'<path d="M{x} {y0} q3 4 0 8 q-3 4 0 8" stroke="#000" stroke-opacity=".12" stroke-width="1.5" fill="none"/>'
+                   for x, y0 in ((40, 28), (52, 22), (68, 22), (80, 28)))
+    ribs = "".join(f'<path d="M{x} 50 V60" stroke="#000" stroke-opacity=".15" stroke-width="1.6"/>' for x in range(32, 92, 6))
+    return (f'<path d="M26 56 Q24 18 60 16 Q96 18 94 56 Z" fill="{c}"/>{knit}'
+            f'<path d="M25 50 Q60 42 95 50 L96 60 Q60 52 24 60 Z" fill="{brim}"/>{ribs}{dots}')
 
 
 def _tricorn(c):
@@ -49,6 +76,7 @@ HATS = {
                            '<circle cx="32" cy="8" r="2" fill="#fff"/><circle cx="84" cy="8" r="2" fill="#fff"/>'),
     "horn": lambda c: (f'<path d="M53 36 L60 0 L67 36 Z" fill="{c}" stroke="#e0a800" stroke-width="1.5"/>'
                        '<path d="M55 28 L65 24 M56 19 L63 16 M58 10 L62 8" stroke="#e0a800" stroke-width="2"/>'),
+    "beanie": lambda c: beanie(c),
     "headset": lambda c: ('<path d="M28 62 Q28 26 60 26 Q92 26 92 62" stroke="#33415c" stroke-width="5" fill="none"/>'
                           f'<rect x="21" y="56" width="11" height="18" rx="5" fill="{c}"/>'
                           f'<rect x="88" y="56" width="11" height="18" rx="5" fill="{c}"/>'
@@ -84,6 +112,25 @@ PROPS = {
                 '<circle cx="95" cy="125" r="3" fill="#ff5a5a"/>'),
     "radio": ('<rect x="86" y="104" width="16" height="28" rx="4" fill="#ff8fc8"/><path d="M98 104 V90" stroke="#555" stroke-width="3"/>'
               '<circle cx="98" cy="88" r="3" fill="#ffd54f"/><rect x="89" y="110" width="10" height="7" rx="2" fill="#fff"/>'),
+    # Hero powers, glowing above the raised hand.
+    "leaf_storm": ('<path d="M94 116 Q118 104 106 84 Q96 70 112 62" stroke="#fde68a" stroke-width="2.5" fill="none" '
+                   'stroke-linecap="round" opacity=".8"/>'
+                   '<path d="M90 110 Q108 96 98 80" stroke="#fdba74" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>'
+                   + "".join(f'<g transform="translate({x} {y}) rotate({r})"><path d="M0 -7 Q6 0 0 7 Q-6 0 0 -7 Z" fill="{c}"/>'
+                             f'<path d="M0 -6 V6" stroke="#7c2d12" stroke-width=".8"/></g>'
+                             for x, y, r, c in ((108, 100, 30, "#f59e0b"), (100, 86, -40, "#ea580c"), (114, 76, 60, "#facc15"),
+                                                (104, 64, -10, "#dc2626"), (116, 92, 100, "#fb923c"), (96, 74, 20, "#fbbf24")))),
+    "twinkle_frost": ('<circle cx="104" cy="88" r="20" fill="#bae6fd" opacity=".25"/>'
+                      '<g stroke="#e0f2fe" stroke-width="3" stroke-linecap="round">'
+                      + "".join(f'<path d="M104 88 L{104 + 13 * dx:.1f} {88 + 13 * dy:.1f}"/>'
+                                for dx, dy in ((0, -1), (0.87, -0.5), (0.87, 0.5), (0, 1), (-0.87, 0.5), (-0.87, -0.5))) +
+                      '</g><g stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round">'
+                      + "".join(f'<path d="M{104 + 8 * dx:.1f} {88 + 8 * dy:.1f} l{4 * ex:.1f} {4 * ey:.1f}"/>'
+                                for (dx, dy), (ex, ey) in (((0, -1), (-0.7, -0.7)), ((0, -1), (0.7, -0.7)),
+                                                           ((0, 1), (-0.7, 0.7)), ((0, 1), (0.7, 0.7)))) +
+                      '</g><circle cx="104" cy="88" r="3.5" fill="#fff"/>'
+                      '<path d="M86 66 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 Z" fill="#fef9c3"/>'
+                      '<path d="M116 108 l1.5 3.5 l3.5 1.5 l-3.5 1.5 l-1.5 3.5 l-1.5 -3.5 l-3.5 -1.5 l3.5 -1.5 Z" fill="#fef9c3"/>'),
 }
 
 EARS = {
@@ -98,12 +145,42 @@ EARS = {
 }
 
 
+def _ao_dai(silk, trim, pants, shoes, motif=None):
+    """A Vietnamese áo dài: a fitted silk tunic with a mandarin collar and long front and back panels,
+    slit at the sides above the waist, over wide silk pants. motif: "leaves" or "snowflakes" on the silk."""
+    pattern = ""
+    if motif == "leaves":
+        pattern = "".join(f'<g transform="translate({x} {y}) rotate({r})"><path d="M0 -4 Q3.5 0 0 4 Q-3.5 0 0 -4 Z" '
+                          f'fill="{c}"/></g>' for x, y, r, c in
+                          ((50, 104, 30, "#c2410c"), (68, 110, -30, "#b91c1c"), (54, 126, 60, "#c2410c"),
+                           (66, 134, -20, "#b91c1c"), (58, 116, 10, "#ea580c"), (62, 140, 40, "#c2410c")))
+    elif motif == "snowflakes":
+        pattern = "".join(f'<g stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".9">'
+                          f'<path d="M{x - 3.5} {y} h7 M{x - 1.8} {y - 3} l3.6 6 M{x + 1.8} {y - 3} l-3.6 6"/></g>'
+                          for x, y in ((50, 104), (68, 110), (55, 126), (65, 134), (60, 116), (58, 140)))
+    return (f'<path d="M42 110 Q38 132 36 147 Q60 150 84 147 Q82 132 78 110 Z" fill="{silk}" opacity=".85"/>'  # back panel
+            f'<path d="M47 116 L40 147 L58 147 L60 128 L62 147 L80 147 L73 116 Z" fill="{pants}"/>'  # wide pants
+            f'<path d="M60 128 V146" stroke="#000" stroke-opacity=".08" stroke-width="2"/>'
+            f'<ellipse cx="49" cy="148" rx="8" ry="3.5" fill="{shoes}"/><ellipse cx="71" cy="148" rx="8" ry="3.5" fill="{shoes}"/>'
+            f'<path d="M42 96 Q60 89 78 96 L76 116 L72 117 L76 143 Q60 147 44 143 L48 117 L44 116 Z" fill="{silk}"/>'  # tunic
+            f'<path d="M48 117 L44 143 M72 117 L76 143" stroke="{trim}" stroke-opacity=".35" stroke-width="1.2"/>'
+            f'<path d="M60 97 Q68 98 76 104" stroke="{trim}" stroke-width="1.6" fill="none"/>'  # the side closure
+            f'<circle cx="66" cy="99" r="1.2" fill="{trim}"/><circle cx="71" cy="101" r="1.2" fill="{trim}"/>'
+            f'<rect x="52" y="89" width="16" height="8" rx="2.5" fill="{silk}" stroke="{trim}" stroke-width="1.5"/>'  # collar
+            + pattern)
+
+
 def person_art(o) -> str:
     """One chibi character from a look dict (or a ready-drawn SVG string), in the 120 x 160 box."""
     if isinstance(o, str):
         return o
     s = SKIN.get(o["skin"], o["skin"])
     out = ['<ellipse cx="60" cy="152" rx="30" ry="5" fill="rgba(0,0,0,.18)"/>']
+    if o.get("cape"):  # a hero's cape, behind everything
+        out.append(f'<path d="M42 96 Q20 124 22 150 Q40 144 60 148 Q80 144 98 150 Q100 124 78 96 Z" fill="{o["cape"]}"/>'
+                   '<path d="M42 96 Q28 122 30 146" stroke="#000" stroke-opacity=".12" stroke-width="3" fill="none"/>')
+    if o.get("cut") == "long":
+        out.append(_long_hair_back(o["hair"]))
     if o.get("tail"):
         out.append(f'<path d="M76 128 Q112 120 104 92 Q100 112 80 116 Z" fill="{o["tail"]}"/>'
                    f'<path d="M104 92 Q100 104 94 108 Q104 104 104 92 Z" fill="{o.get("tail_tip", "#fff")}"/>')
@@ -112,16 +189,33 @@ def person_art(o) -> str:
     if o.get("ears"):
         out.append(EARS[o.get("ear_style", "cat")](o["ears"]))
     pants, shirt = o["pants"], o["shirt"]
-    out += [f'<rect x="47" y="118" width="11" height="28" rx="5" fill="{pants}"/>'
-            f'<rect x="62" y="118" width="11" height="28" rx="5" fill="{pants}"/>',
-            f'<ellipse cx="51" cy="147" rx="9" ry="5" fill="{o.get("boots", "#3b2a1c")}"/>'
-            f'<ellipse cx="69" cy="147" rx="9" ry="5" fill="{o.get("boots", "#3b2a1c")}"/>',
-            f'<path d="M40 98 Q60 88 80 98 L84 126 Q60 132 36 126 Z" fill="{shirt}"/>',
+    if o.get("outfit") == "aodai":
+        out += [_ao_dai(shirt, o.get("trim", "#000"), pants, o.get("boots", "#3b2a1c"), o.get("motif"))]
+    else:
+        out += [f'<rect x="47" y="118" width="11" height="28" rx="5" fill="{pants}"/>'
+                f'<rect x="62" y="118" width="11" height="28" rx="5" fill="{pants}"/>',
+                f'<ellipse cx="51" cy="147" rx="9" ry="5" fill="{o.get("boots", "#3b2a1c")}"/>'
+                f'<ellipse cx="69" cy="147" rx="9" ry="5" fill="{o.get("boots", "#3b2a1c")}"/>',
+                f'<path d="M40 98 Q60 88 80 98 L84 126 Q60 132 36 126 Z" fill="{shirt}"/>']
+    out += ["" if o.get("belt") is False else
             f'<path d="M38 116 L82 116 L83 122 L37 122 Z" fill="{o.get("belt", "#3b2a1c")}"/>'
             f'<rect x="56" y="115" width="8" height="8" rx="1" fill="{o.get("buckle", "#f6c945")}"/>',
             f'<path d="M41 100 Q30 108 30 122" stroke="{shirt}" stroke-width="10" stroke-linecap="round" fill="none"/>'
             f'<circle cx="30" cy="124" r="5" fill="{s}"/>',
             f'<path d="M79 100 Q90 106 92 116" stroke="{shirt}" stroke-width="10" stroke-linecap="round" fill="none"/>']
+    if o.get("collar"):  # the sweater peeking out at the neck of a coat
+        out.append(f'<path d="M50 95 Q60 104 70 95 L66 108 Q60 112 54 108 Z" fill="{o["collar"]}"/>')
+    if o.get("coat") == "herringbone":
+        out.append('<g stroke="#fff" stroke-opacity=".28" stroke-width="1.2" fill="none">'
+                   + "".join(f'<path d="M{x} {y} l3 -3 l3 3 l3 -3 l3 3"/>' for y in (104, 110, 116, 122) for x in (42, 56, 68)) +
+                   '</g>')
+    elif o.get("coat") == "fluffy":
+        out.append('<g fill="#fff" opacity=".55">'
+                   + "".join(f'<circle cx="{x}" cy="{y}" r="2.2"/>' for x, y in
+                             ((46, 104), (54, 110), (44, 118), (74, 104), (66, 112), (76, 120), (50, 124), (70, 124))) +
+                   '</g>')
+    if o.get("buttons"):
+        out.append("".join(f'<circle cx="60" cy="{y}" r="2.4" fill="{o["buttons"]}"/>' for y in (108, 116, 124)))
     if o.get("vest"):
         out.append(f'<path d="M44 96 L54 128 L40 126 Z M76 96 L66 128 L80 126 Z" fill="{o["vest"]}"/>')
     if o.get("badge"):  # a star on the chest of a space suit
@@ -137,9 +231,13 @@ def person_art(o) -> str:
                    f'<circle cx="{x + 2}" cy="64" r="2.6" fill="#fff"/><circle cx="{x - 2}" cy="72" r="1.2" fill="#fff"/>')
     out.append('<path d="M52 82 Q60 92 68 82 Z" fill="#7a2230"/><path d="M53 82 H67" stroke="#fff" stroke-width="2"/>' if o.get("grin")
                else '<path d="M54 83 Q60 88 66 83" stroke="#5a2a20" stroke-width="2.4" fill="none" stroke-linecap="round"/>')
-    if o.get("cut"):
+    if o.get("cut") == "long":
+        out.append(_long_hair_front(o["hair"]) + HAIR["bangs"](o["hair"]))
+    elif o.get("cut"):
         out.append(HAIR[o["cut"]](o["hair"]))
-    if o.get("hat"):
+    if o.get("hat") == "beanie":
+        out.append(beanie(o["hat_color"], o.get("poms", ()), o.get("brim")))
+    elif o.get("hat"):
         out.append(HATS[o["hat"]](o["hat_color"]))
     return "".join(out)
 

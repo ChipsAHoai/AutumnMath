@@ -872,7 +872,7 @@ class QuizProgressTests(unittest.TestCase):
         rng = random.Random(3)
         seen_lucky = seen_detour = seen_adventure = 0
         for n in range(400):
-            theme = ('pirates', 'space')[n % 2]
+            theme = list(story.THEMES)[n % len(story.THEMES)]
             voyage = story.new_voyage(theme, 'pip', rng)
             self.assertEqual(voyage['theme'], theme)
             self.assertEqual((voyage['phase'], len(voyage['paths'])), ('choose', 2))
@@ -1027,6 +1027,12 @@ class QuizProgressTests(unittest.TestCase):
         application['set_avatar']('molly', 'bolt')
         application['set_theme']('molly', 'pirates')
         self.assertEqual(application['get_avatar']('molly'), 'pip')
+        # In the Heroes story each girl starts as herself.
+        application['set_theme']('molly', 'heroes')
+        application['set_theme']('autumn', 'heroes')
+        self.assertEqual((application['get_avatar']('molly'), application['get_avatar']('autumn')), ('molly', 'autumn'))
+        self.assertEqual(application['own_captain']('someone', story.THEMES['heroes']), 'autumn')
+        application['set_theme']('molly', 'pirates')
         # The voyage in progress keeps its own story even after a switch.
         self.assertEqual(molly.theme.ID, 'space')
         # Every adventure's lines fill in with every cast member.

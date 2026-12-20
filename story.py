@@ -6,16 +6,17 @@ otherwise trouble on the way, and the next problem is how the crew gets past it.
 problem and never ends the game: the trouble gets worse and the route gets a detour stop (in the boss fight, the
 boss needs one more hit). Every voyage draws its own storyline, places, crew and boss.
 
-The look and words come from a theme module (pirates.py, space.py); this file is the same for all of them.
+The look and words come from a theme module (pirates.py, space.py, heroes.py); this file is the same for all of them.
 The voyage is a plain dict so it saves with the rest of the quiz.
 """
 import random
 
+import heroes
 import pirates
 import space
 from story_art import figure_svg
 
-THEMES = {theme.ID: theme for theme in (pirates, space)}
+THEMES = {theme.ID: theme for theme in (pirates, space, heroes)}
 DEFAULT_THEME = pirates.ID
 
 STOPS = 12        # stops before the boss; with the boss's hits that's 15 problems
