@@ -1,9 +1,9 @@
 """Story theme: anime superheroes (Autumn and Molly, with their sidekicks) dash across a winter city to the villain's lair.
 
 Same names as pirates.py and space.py (see story.py for the engine). Characters are drawn as SVG in a
-120 x 160 box, standing at y = 150. Autumn and Molly are drawn from a family photo in a soft anime style, with a
-braid across the top of their long hair and a flower and ribbon on one side, wearing Vietnamese áo dài:
-Autumn's golden with autumn leaves, Molly's icy blue with snowflakes.
+120 x 160 box, standing at y = 150. Autumn and Molly are drawn in a soft anime style from a family picture: long
+straight dark hair parted in the middle, in Vietnamese áo dài. Autumn's is pink with lotus flowers; Molly's
+is teal with a cherry-blossom branch, and she wears a teal flower clip.
 """
 import math
 
@@ -87,49 +87,52 @@ _HOOT = (SHADOW +
          '<path d="M94 60 L108 54 L104 66 Z" fill="#dc2626"/>'
          '<circle cx="60" cy="55" r="4" fill="#fde047"/>')
 
-def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants, shoes, motif, flower, flower_center,
-               ribbon, clip, prop):
-    """A soft-shaded anime girl in a Vietnamese áo dài, in the 120 x 160 box: long hair with a braid across the top,
-    a flower and a ribbon on one side and a little clip ("leaf" or "snowflake") on the other.
-    uid keeps her gradient ids apart from the other girl's on the same page."""
-    skin, skin_shade, line = "#fde7d6", "#f4c8b0", "#3b2433"
+def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants, shoes, motif, clip, smile, prop):
+    """A soft-shaded anime girl in a Vietnamese áo dài, in the 120 x 160 box: long straight hair parted in the middle,
+    falling over her shoulders. motif: "blossoms" (a cherry-blossom branch) or "lotus" on the silk; clip: the color of a
+    flower clip in her hair, or None; smile: "open" or "soft". uid keeps her gradient ids apart from the other girl's."""
+    skin, skin_shade, line = "#fde3cf", "#f2c4a8", "#2e1a1c"
     g = {k: f"{k}-{uid}" for k in ("hair", "iris", "silk", "blush", "skin")}
     out = [f'<defs>'
            f'<linearGradient id="{g["hair"]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{hair}"/>'
-           f'<stop offset=".7" stop-color="{hair}"/><stop offset="1" stop-color="{shine}"/></linearGradient>'
-           f'<linearGradient id="{g["iris"]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f1c"/>'
+           f'<stop offset=".75" stop-color="{hair}"/><stop offset="1" stop-color="{shine}"/></linearGradient>'
+           f'<linearGradient id="{g["iris"]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f10"/>'
            f'<stop offset=".35" stop-color="{eyes}"/><stop offset=".8" stop-color="{eyes_light}"/>'
-           f'<stop offset="1" stop-color="#fff3d6"/></linearGradient>'
+           f'<stop offset="1" stop-color="#ffe9c2"/></linearGradient>'
            f'<linearGradient id="{g["silk"]}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{silk}"/>'
            f'<stop offset=".45" stop-color="{silk_light}"/><stop offset="1" stop-color="{silk}"/></linearGradient>'
-           f'<radialGradient id="{g["blush"]}"><stop offset="0" stop-color="#ff8fa8" stop-opacity=".6"/>'
-           f'<stop offset="1" stop-color="#ff8fa8" stop-opacity="0"/></radialGradient>'
-           f'<linearGradient id="{g["skin"]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{skin_shade}"/>'
-           f'<stop offset=".28" stop-color="{skin}"/><stop offset="1" stop-color="{skin}"/></linearGradient>'
+           f'<radialGradient id="{g["blush"]}"><stop offset="0" stop-color="#ff8f9a" stop-opacity=".55"/>'
+           f'<stop offset="1" stop-color="#ff8f9a" stop-opacity="0"/></radialGradient>'
+           f'<linearGradient id="{g["skin"]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{skin}"/>'
+           f'<stop offset=".8" stop-color="{skin}"/><stop offset="1" stop-color="{skin_shade}"/></linearGradient>'
            f'</defs>',
            '<ellipse cx="60" cy="152" rx="24" ry="4" fill="rgba(0,0,0,.2)"/>']
     hair_fill = f'url(#{g["hair"]})'
-    # long hair behind her, in separate locks that drift out to one side as if in a breeze
-    locks = [("M36 44 Q26 80 30 110 Q24 124 14 134 Q30 130 36 120 Q36 90 42 60 Z"),
-             ("M40 48 Q34 90 40 126 Q36 136 30 142 Q44 138 46 126 Q46 92 48 60 Z"),
-             ("M84 44 Q94 80 90 110 Q94 122 100 130 Q88 126 84 116 Q84 90 78 60 Z"),
-             ("M80 48 Q86 90 80 124 Q84 134 88 140 Q74 136 74 124 Q74 92 72 60 Z"),
-             ("M34 40 Q30 18 60 16 Q90 18 86 40 Q90 70 84 98 Q60 106 36 98 Q30 70 34 40 Z")]
-    out += [f'<path d="{d}" fill="{hair_fill}"/>' for d in locks]
-    out.append(f'<g stroke="{shine}" stroke-width=".9" fill="none" opacity=".6">'
-               '<path d="M32 70 Q28 100 24 126"/><path d="M42 74 Q40 104 38 132"/>'
-               '<path d="M88 70 Q92 98 96 124"/><path d="M78 74 Q80 104 82 130"/></g>')
+    # long straight hair hanging down behind her, past her shoulders
+    out += [f'<path d="M35 42 Q31 15 60 14 Q89 15 85 42 Q90 76 91 118 Q84 124 76 121 Q60 126 44 121 Q36 124 29 118 '
+            f'Q30 76 35 42 Z" fill="{hair_fill}"/>',
+            f'<g stroke="{shine}" stroke-width=".8" fill="none" opacity=".55">'
+            '<path d="M33 66 Q31 92 32 116"/><path d="M38 70 Q37 96 38 120"/>'
+            '<path d="M87 66 Q89 92 88 116"/><path d="M82 70 Q83 96 82 120"/></g>']
     # the áo dài: back panel, wide silk pants, and the fitted tunic with a long front panel
     pattern = ""
-    if motif == "leaves":
-        pattern = "".join(f'<g transform="translate({x} {y}) rotate({r})"><path d="M0 -3.2 Q2.6 0 0 3.2 Q-2.6 0 0 -3.2 Z" '
-                          f'fill="{c}" opacity=".9"/></g>' for x, y, r, c in
-                          ((55, 102, 30, "#c2410c"), (65, 107, -30, "#b91c1c"), (56, 124, 60, "#c2410c"),
-                           (64, 131, -20, "#b91c1c"), (60, 115, 10, "#ea580c"), (58, 139, 40, "#c2410c")))
-    elif motif == "snowflakes":
-        pattern = "".join(f'<g stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".95">'
-                          f'<path d="M{x - 2.8} {y} h5.6 M{x - 1.4} {y - 2.4} l2.8 4.8 M{x + 1.4} {y - 2.4} l-2.8 4.8"/></g>'
-                          for x, y in ((55, 102), (65, 107), (56, 124), (64, 131), (60, 115), (58, 139)))
+    if motif == "blossoms":  # a cherry-blossom branch up the front panel
+        flowers = ((53, 138), (56, 128), (61, 121), (54, 117), (64, 111), (59, 104), (66, 99), (52, 108))
+        pattern = ('<path d="M51 143 Q55 128 58 118 Q61 108 67 97 M58 118 Q54 114 52 108 M61 110 Q63 108 64 111" '
+                   'stroke="#9a6a4a" stroke-width=".8" fill="none" stroke-linecap="round"/>'
+                   + "".join(f'<g transform="translate({x} {y})">'
+                             + "".join(f'<circle cx="{1.5 * math.cos(k * 1.2566):.2f}" cy="{1.5 * math.sin(k * 1.2566):.2f}" '
+                                       f'r="1.25" fill="#fff4f2"/>' for k in range(5))
+                             + '<circle r=".7" fill="#f0a24a"/></g>' for x, y in flowers))
+    elif motif == "lotus":  # a big pink lotus on the front panel, with leaves
+        def lotus(x, y, k):
+            petals = "".join(f'<path d="M0 0 Q{-2.4 * k + d * k} {-5 * k} {d * k} {-8.5 * k} Q{2.4 * k + d * k} {-5 * k} 0 0 Z" '
+                             f'transform="rotate({r})" fill="#fbcfe0" stroke="#db5a8a" stroke-width=".5"/>'
+                             for r, d in ((-62, 0), (62, 0), (-34, 0), (34, 0), (-12, 0), (12, 0), (0, 0)))
+            return (f'<g transform="translate({x} {y})">'
+                    f'<path d="M0 1 Q-4 8 -8 9 Q-3 4 0 1 Z M0 1 Q5 6 9 6 Q4 3 0 1 Z" fill="#7a9a5a"/>'
+                    f'{petals}<ellipse cy="-1.5" rx="{1.8 * k:.1f}" ry="{1 * k:.1f}" fill="#f6c453"/></g>')
+        pattern = lotus(60, 121, 1.35) + lotus(62, 139, .85) + '<path d="M60 123 Q61 130 62 138" stroke="#7a9a5a" stroke-width=".7" fill="none"/>'
     silk_fill = f'url(#{g["silk"]})'
     out += [f'<path d="M51 112 Q42 132 38 146 Q60 150 82 146 Q78 132 69 112 Z" fill="{silk}" opacity=".75"/>',
             f'<path d="M52 116 L45 147 L58 147 L60 130 L62 147 L75 147 L68 116 Z" fill="{pants}"/>',
@@ -141,22 +144,25 @@ def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants
             f'fill="{silk_fill}"/>',
             f'<path d="M53.5 116 L50.5 143 M66.5 116 L69.5 143" stroke="{trim}" stroke-opacity=".35" stroke-width=".9"/>'
             f'<path d="M57 118 Q56 130 55 142 M63 118 Q64 130 65 142" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>',
-            f'<path d="M60 92 Q66 93 70.5 97.5" stroke="{trim}" stroke-width="1.2" fill="none"/>'
-            f'<circle cx="64.6" cy="93.8" r=".9" fill="{trim}"/><circle cx="68.4" cy="96" r=".9" fill="{trim}"/>',
+            f'<path d="M60 92 Q66 93 70.5 97.5" stroke="{trim}" stroke-width="1" fill="none" opacity=".6"/>',
             pattern,
             f'<path d="M71 94 Q82 98 88 104" stroke="{silk}" stroke-width="6.5" stroke-linecap="round" fill="none"/>',
             PROPS[prop], f'<circle cx="90" cy="105" r="3.4" fill="{skin}"/>',
             f'<rect x="56.5" y="78" width="7" height="12" fill="{skin_shade}"/>',
-            f'<rect x="54.5" y="86" width="11" height="6.5" rx="2" fill="{silk}" stroke="{trim}" stroke-width="1.1"/>',
-            # a soft face with a small chin, shaded under the bangs
+            # the mandarin collar, piped in white
+            f'<path d="M54.5 92.5 L55 86.5 Q60 85 65 86.5 L65.5 92.5 Q60 91 54.5 92.5 Z" fill="{silk}" stroke="#fff" stroke-width="1"/>'
+            f'<path d="M60 86 V91.5" stroke="#fff" stroke-width=".8"/>',
+            # a soft, open face
             f'<path d="M39 50 Q39 69 49 77 Q55 82 60 83 Q65 82 71 77 Q81 69 81 50 Q81 29 60 29 Q39 29 39 50 Z" '
             f'fill="url(#{g["skin"]})"/>',
             f'<ellipse cx="45" cy="70" rx="7" ry="4.5" fill="url(#{g["blush"]})"/>'
-            f'<ellipse cx="75" cy="70" rx="7" ry="4.5" fill="url(#{g["blush"]})"/>']
+            f'<ellipse cx="75" cy="70" rx="7" ry="4.5" fill="url(#{g["blush"]})"/>'
+            '<path d="M43 69 l1.4 -1.4 M45.5 69.5 l1.4 -1.4 M73 69.5 l1.4 -1.4 M75.5 69 l1.4 -1.4" stroke="#e98a8a" '
+            'stroke-width=".6" stroke-linecap="round" opacity=".7"/>']
     # layered, glossy eyes
     for cx, flip in ((49.5, -1), (70.5, 1)):
         cy, ix, ox = 60, cx - 6.4 * flip, cx + 7 * flip
-        out.append(f'<path d="M{cx - 5} 49.5 Q{cx + 1 * flip} 47.5 {cx + 6 * flip} 49.8" stroke="#5b3b44" stroke-width="1" '
+        out.append(f'<path d="M{cx - 5} 49.5 Q{cx + 1 * flip} 47.5 {cx + 6 * flip} 49.8" stroke="#3a2420" stroke-width="1" '
                    f'fill="none" stroke-linecap="round"/>'
                    f'<ellipse cx="{cx}" cy="{cy + .6}" rx="6.4" ry="8" fill="#fffaf5"/>'
                    f'<ellipse cx="{cx + .3 * flip}" cy="{cy + 1.2}" rx="5.8" ry="7.6" fill="url(#{g["iris"]})"/>'
@@ -177,72 +183,45 @@ def anime_girl(uid, hair, shine, eyes, eyes_light, silk, silk_light, trim, pants
                    f'stroke-width=".7" fill="none" opacity=".8"/>'
                    f'<path d="M{cx - 2.6} {cy + 8.8} Q{cx + 1 * flip} {cy + 9.6} {ox - 1 * flip} {cy + 7.4}" stroke="{line}" '
                    f'stroke-width=".8" fill="none" opacity=".55"/>')
-    out += ['<path d="M60.4 70 l-.7 1.6" stroke="#d9a08c" stroke-width="1" stroke-linecap="round"/>',
-            '<path d="M57.4 75.2 Q60 77.6 62.6 75.2" stroke="#c0566b" stroke-width="1.3" fill="none" stroke-linecap="round"/>'
-            '<path d="M58.6 76.2 Q60 77.2 61.4 76.2" stroke="#f9a8b8" stroke-width="1" fill="none" stroke-linecap="round"/>',
-            # side locks framing the face, tied with ribbons
-            f'<path d="M38 44 Q34 70 36 96 Q37 108 39 116 Q42 102 41 86 Q41 64 42 50 Z" fill="{hair_fill}"/>'
-            f'<path d="M82 44 Q86 70 84 96 Q83 108 81 116 Q78 102 79 86 Q79 64 78 50 Z" fill="{hair_fill}"/>'
-            f'<path d="M39 60 Q38 86 39 110 M81 60 Q82 86 81 110" stroke="{shine}" stroke-width=".7" fill="none" opacity=".7"/>',
-            # bangs: fine pointed strands, a few loose hairs, and a shine ring
-            f'<path d="M37 54 Q35 28 60 26 Q85 28 83 54 L81.6 47 L80.4 56 L78 45 L76 54 L73.6 44 L71.8 53.5 L69 43 L67.4 53 '
-            f'L64.4 42 L63 52.5 L60.4 42 L58.6 52.5 L56 42 L54.4 53 L51.6 43 L49.6 53.5 L47 44 L45 54 L42.6 45 L40.4 56 L39 47 Z" '
+    out.append('<path d="M60.4 70 l-.7 1.6" stroke="#d9a08c" stroke-width="1" stroke-linecap="round"/>')
+    if smile == "open":  # a happy, open-mouthed smile
+        out.append('<path d="M56.2 74.4 Q60 75.4 63.8 74.4 Q63 79.6 60 79.8 Q57 79.6 56.2 74.4 Z" fill="#a8404f"/>'
+                   '<path d="M57.8 78 Q60 76.6 62.2 78 Q61.2 79.6 60 79.6 Q58.8 79.6 57.8 78 Z" fill="#f28d9c"/>'
+                   '<path d="M56.6 74.6 Q60 75.6 63.4 74.6 L63.2 75.6 Q60 76.4 56.8 75.6 Z" fill="#fff"/>')
+    else:  # a gentle closed smile
+        out.append('<path d="M56.6 75 Q60 78 63.6 74.8" stroke="#b5546a" stroke-width="1.2" fill="none" stroke-linecap="round"/>'
+                   '<path d="M58.4 77.6 Q60 78.4 61.6 77.6" stroke="#f3a3b2" stroke-width=".8" fill="none" stroke-linecap="round"/>')
+    out += [# locks falling in front of her shoulders
+            f'<path d="M39 42 Q34 70 37 96 Q39 112 34 126 Q44 122 46 108 Q46 88 43 62 Z" fill="{hair_fill}"/>'
+            f'<path d="M81 42 Q86 70 83 96 Q81 112 86 126 Q76 122 74 108 Q74 88 77 62 Z" fill="{hair_fill}"/>'
+            f'<path d="M39 60 Q38 88 38 116 M81 60 Q82 88 82 116" stroke="{shine}" stroke-width=".7" fill="none" opacity=".7"/>',
+            # the crown, parted in the middle, with curtain strands sweeping down beside her forehead
+            f'<path d="M37 58 Q33 24 60 22 Q87 24 83 58 Q81 42 72 34 Q66 30 60.6 30.4 L59.4 30.4 Q54 30 48 34 Q39 42 37 58 Z" '
             f'fill="{hair_fill}"/>',
-            f'<path d="M58 42 Q57 50 55.6 57 M65 43 Q66.4 50 68 56.6" stroke="{hair}" stroke-width=".7" fill="none"/>',
-            f'<path d="M43 40 Q52 35 59 36 M62 36 Q70 35 77 40" stroke="#fff" stroke-width="1.2" fill="none" '
-            'stroke-linecap="round" opacity=".25"/>']
-    # a braid across the top of her head, from one temple to the other; the bangs come out from under it
-    def bez(t):
-        return ((1 - t) ** 2 * 37 + 2 * (1 - t) * t * 60 + t * t * 83,
-                (1 - t) ** 2 * 47 + 2 * (1 - t) * t * 0 + t * t * 45)
-    plaits = []
-    for i in range(13):
-        t = 0.04 + i * 0.077
-        (x, y), (x2, y2) = bez(t), bez(t + 0.01)
-        angle = math.degrees(math.atan2(y2 - y, x2 - x)) + (35 if i % 2 else -35)
-        plaits.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="4.2" ry="2.5" transform="rotate({angle:.0f} {x:.1f} {y:.1f})" '
-                      f'fill="{shine}" stroke="{hair}" stroke-width=".9"/>'
-                      f'<ellipse cx="{x:.1f}" cy="{y - .6:.1f}" rx="2" ry=".8" transform="rotate({angle:.0f} {x:.1f} {y:.1f})" '
-                      f'fill="#fff" opacity=".22"/>')
-    out.append("".join(plaits))
-    # the flower and ribbon on her left side, with long tails falling down over her hair
-    fx, fy = 39, 43
-    out.append(f'<path d="M{fx - 1} {fy + 3} Q{fx - 8} {fy + 22} {fx - 4} {fy + 40} Q{fx - 9} {fy + 52} {fx - 7} {fy + 62}" '
-               f'stroke="{ribbon}" stroke-width="2" fill="none" stroke-linecap="round"/>'
-               f'<path d="M{fx + 1} {fy + 3} Q{fx - 2} {fy + 20} {fx + 2} {fy + 34} Q{fx - 1} {fy + 44} {fx + 1} {fy + 52}" '
-               f'stroke="{ribbon}" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
-               f'<path d="M{fx} {fy + 3} q-7 -3 -6 4 q4 1 6 -4 Z M{fx} {fy + 3} q5 -5 7 1 q-4 2 -7 -1 Z" fill="{ribbon}"/>')
-    out.append("".join(f'<ellipse cx="{fx + 4 * math.cos(a):.1f}" cy="{fy + 4 * math.sin(a):.1f}" rx="3.6" ry="2.6" '
-                       f'transform="rotate({math.degrees(a):.0f} {fx + 4 * math.cos(a):.1f} {fy + 4 * math.sin(a):.1f})" '
-                       f'fill="{flower}" stroke="#000" stroke-opacity=".12" stroke-width=".6"/>'
-                       for a in (k * 2 * math.pi / 5 - math.pi / 2 for k in range(5)))
-               + f'<circle cx="{fx}" cy="{fy}" r="2.2" fill="{flower_center}"/>'
-                 f'<circle cx="{fx - .6}" cy="{fy - .6}" r=".7" fill="#fff" opacity=".7"/>')
-    # a little clip on the other side
-    if clip == "leaf":
-        out.append('<g transform="translate(79 47) rotate(25)"><path d="M0 -5 L1.5 -1.5 L5 -2.5 L3 1 L4.5 3 L0 2.4 '
-                   'L-4.5 3 L-3 1 L-5 -2.5 L-1.5 -1.5 Z" fill="#ea580c" stroke="#9a3412" stroke-width=".6"/>'
-                   '<path d="M0 2.4 V6" stroke="#9a3412" stroke-width=".8"/></g>')
-    elif clip == "snowflake":
-        out.append('<g transform="translate(79 47)" stroke="#e0f2fe" stroke-width="1.3" stroke-linecap="round">'
-                   '<path d="M0 -4.6 V4.6 M-4 -2.3 L4 2.3 M-4 2.3 L4 -2.3"/></g><circle cx="79" cy="47" r="1.2" fill="#7dd3fc"/>')
+            f'<path d="M60 29 Q46 30 40 42 Q37.5 50 39 62 Q43 50 47.5 43 Q52 36 60 31.5 Z" fill="{hair_fill}"/>'
+            f'<path d="M60 29 Q74 30 80 42 Q82.5 50 81 62 Q77 50 72.5 43 Q68 36 60 31.5 Z" fill="{hair_fill}"/>',
+            f'<path d="M55 33 Q50 38 49 46 M65 33 Q70 38 71 46" stroke="{hair}" stroke-width=".6" fill="none" opacity=".9"/>',
+            f'<path d="M42 36 Q48 27 57 25.5 M63 25.5 Q72 27 78 36" stroke="#fff" stroke-width="1.2" fill="none" '
+            'stroke-linecap="round" opacity=".16"/>']
+    if clip:  # a flower clip above her temple
+        out.append('<g transform="translate(42 38)">'
+                   + "".join(f'<path d="M0 0 Q-3.2 -3 0 -5.8 Q3.2 -3 0 0 Z" transform="rotate({k * 60})" fill="{clip}" '
+                             f'stroke="#0b5e57" stroke-width=".4"/>' for k in range(6))
+                   + '<circle r="1.3" fill="#e8c660"/><circle cx="-.4" cy="-.4" r=".4" fill="#fff"/></g>')
     return "".join(out)
-
 
 # id: (full name, short name, job, power, look)
 CREW = {
     "autumn": ("Autumn, the Leaf Storm", "Autumn", "Wind hero",
                "Whips up a whirlwind of golden autumn leaves that lifts the whole team into the sky.",
-               anime_girl("autumn", hair="#1f1418", shine="#4a3a5e", eyes="#7a4a2a", eyes_light="#d49a5a",
-                          silk="#f2a93b", silk_light="#fcd77f", trim="#9a3412", pants="#fffaf0", shoes="#b45309",
-                          motif="leaves", flower="#fb923c", flower_center="#fde047", ribbon="#f59e0b", clip="leaf",
-                          prop="leaf_storm")),
+               anime_girl("autumn", hair="#2a1812", shine="#5a3a2a", eyes="#5a3420", eyes_light="#c48a4e",
+                          silk="#f29ab8", silk_light="#fcd4e2", trim="#be3a6e", pants="#fffafc", shoes="#e2779f",
+                          motif="lotus", clip=None, smile="soft", prop="leaf_storm")),
     "molly": ("Molly, the Twinkle Frost", "Molly", "Frost hero",
               "Throws sparkly snowflake stars that freeze any trouble right where it is.",
-              anime_girl("molly", hair="#1f1418", shine="#3f4a6e", eyes="#6b4a3a", eyes_light="#c8956a",
-                         silk="#6cc7f5", silk_light="#c7ecff", trim="#0369a1", pants="#f8fafc", shoes="#0284c7",
-                         motif="snowflakes", flower="#e0f2fe", flower_center="#38bdf8", ribbon="#38bdf8", clip="snowflake",
-                         prop="twinkle_frost")),
+              anime_girl("molly", hair="#2a1812", shine="#5a3a2a", eyes="#5a3420", eyes_light="#c48a4e",
+                         silk="#62c2aa", silk_light="#b2e6d6", trim="#0f766e", pants="#f8fffd", shoes="#2f9e88",
+                         motif="blossoms", clip="#2bb3a8", smile="open", prop="twinkle_frost")),
     "cocoa": ("Cocoa", "Cocoa", "Sidekick, a hot cocoa cup", "One warm sip and no hero ever gives up.", _COCOA),
     "kumo": ("Kumo", "Kumo", "Cloud kitten", "Puffs up into a fluffy cloud the heroes can fly on.", _KUMO),
     "hoot": ("Sensei Hoot", "Hoot", "Hero teacher, wise owl", "Knows every secret shortcut in the city.", _HOOT),
