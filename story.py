@@ -80,9 +80,15 @@ def new_voyage(theme_id: str, captain: str, rng=story_random, stops: int = STOPS
     mate, friend = rng.sample([c for c in t.CREW if c != captain], 2)
     places = list(range(len(t.PLACES)))
     rng.shuffle(places)
-    voyage = dict(theme=t.ID, captain=captain, mate=mate, friend=friend, boss=rng.randrange(len(t.VILLAINS)),
-                  quest=rng.randrange(len(t.QUESTS)), port=rng.choice(t.PORTS), treasure=rng.choice(t.TREASURES),
-                  island=rng.choice(t.ISLANDS), pos=0, stops=stops, length=stops, detours=0, lucky=0, boss_hp=BOSS_HP,
+    boss = rng.randrange(len(t.VILLAINS))
+    # A theme with QUEST_PER_BOSS gives each villain their own quest (QUESTS[i] is VILLAINS[i]'s), which may
+    # name its own treasure and island.
+    quest = boss if getattr(t, "QUEST_PER_BOSS", False) else rng.randrange(len(t.QUESTS))
+    port = rng.choice(t.PORTS)
+    treasure = t.QUESTS[quest].get("treasure") or rng.choice(t.TREASURES)
+    island = t.QUESTS[quest].get("island") or rng.choice(t.ISLANDS)
+    voyage = dict(theme=t.ID, captain=captain, mate=mate, friend=friend, boss=boss, quest=quest, port=port,
+                  treasure=treasure, island=island, pos=0, stops=stops, length=stops, detours=0, lucky=0, boss_hp=BOSS_HP,
                   misses=0, twisted=False, places=places, paths=None, current=None, phase="choose", won=None, tale="")
     voyage["tale"] = f"{rng.choice(t.WEATHER)} {_sentence(_fill(t.QUESTS[voyage['quest']]['intro'], voyage))}"
     _offer_routes(voyage, rng)

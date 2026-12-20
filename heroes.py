@@ -139,23 +139,47 @@ VILLAINS = [(name, what, portrait(art_id(name))) for name, what in (
 
 # ---------- THE STORY ----------
 # {captain}, {mate}, {friend}: hero names; {boss}; {port}: the hero's home town; {treasure}; {island}: the villain's lair.
+# Each villain brings their own quest: QUESTS[i] belongs to VILLAINS[i], with its own treasure and lair.
+QUEST_PER_BOSS = True
 QUESTS = [
-    dict(intro="{boss} has stolen {treasure} from the Hero Academy in {port}! {captain} and {mate} power up and chase after them to {island}.",
-         twist="{mate}'s hero watch glows with a message: {treasure} is hidden at the very top of {island}!",
-         arrive="There's {island}! {boss} is waiting at the top, holding {treasure} up high.",
-         win="{boss} drops {treasure} and runs away! The heroes bring it home, and all of {port} cheers."),
-    dict(intro="Oh no! {boss} has trapped {friend} in a giant bubble and floated away to {island}. {captain} and {mate} power up for a rescue!",
-         twist="{friend}'s voice echoes on the wind: \"I'm okay! But hurry, the bubble is getting smaller!\"",
-         arrive="{friend} is waving from inside the bubble, and {boss} is standing right in front of it.",
-         win="Pop! The bubble bursts, {friend} is free, and {boss} stomps away. Team hug!"),
-    dict(intro="{boss} has frozen all the hot cocoa in {port}! Only {treasure} from {island} can warm the town up again.",
-         twist="Snowflakes start falling behind the heroes. {port} is getting colder. {mate} says to hurry!",
-         arrive="{island} is covered in ice, and {boss} is sitting on a throne of frozen cocoa cups.",
-         win="{treasure} glows warm and golden. Every cup of cocoa in {port} steams again. Marshmallows for everyone!"),
-    dict(intro="It's the big Hero Test at {port}! The first team to ring the golden bell on {island} wins {treasure}. But {boss} wants to ruin the test.",
-         twist="{boss} leaves a trail of banana peels across the rooftops. Slippery!",
-         arrive="The golden bell shines on top of {island}, and {boss} is blocking the way.",
-         win="Ding dong! {captain} rings the golden bell. The heroes pass the Hero Test and win {treasure}!"),
+    dict(island="Blackout Castle", treasure="the Sun Pearl",  # Baron Blackout
+         intro="{boss} has stolen every light in {port}: the streetlights, the lanterns, even the stars! He hid them all "
+               "inside {treasure} at {island}. {captain} and {mate} power up and follow the last flicker of light.",
+         twist="One by one, the streetlights behind the heroes blink out. {mate} switches on a hero watch flashlight. Keep going!",
+         arrive="{island} is pitch black, except for {treasure} glowing in {boss}'s hand. He smirks from his red throne.",
+         win="{boss} lets go of {treasure}, and light bursts across {port}. Every lantern glows, and the stars come back out!"),
+    dict(island="the Thorn Palace", treasure="the Spring Seed",  # Queen Thornia
+         intro="{boss} has covered every road in {port} with thorny vines and purple roses! Nobody can get to school or the "
+               "bakery. Only {treasure} from {island} can make the vines shrink away. {captain} and {mate} power up!",
+         twist="The vines are growing faster now, curling up the sides of buildings. {mate} blasts a path through. Hurry!",
+         arrive="Purple roses bloom all over {island}. {boss} waits in her rose garden, holding {treasure} in a thorny vase.",
+         win="{treasure} sprouts in {captain}'s hands, and every thorn turns into soft green leaves. {port} is full of flowers!"),
+    dict(island="the Icicle Palace", treasure="the Warm Heart Crystal",  # Prince Icicle
+         intro="{boss} has frozen every street in {port} into one giant ice rink! Buses slide, cars spin, and nobody can "
+               "walk to school. {captain} and {mate} power up and head for {island} to find {treasure}.",
+         twist="Snowflakes start chasing the heroes, and the hot cocoa is freezing in its cups! {mate} says to hurry.",
+         arrive="{island} sparkles like glass. {boss} stands on a balcony of icicles, with {treasure} frozen in a block of ice.",
+         win="{treasure} glows warm and golden. The ice melts, the cocoa steams again, and {boss} slips on his own icicle "
+             "and slides away!"),
+    dict(island="Gloom Tower", treasure="the Rainbow Gem",  # Witch Gloom
+         intro="{boss}'s crystal ball is brewing rain clouds over every party in {port}! Birthday cakes are soggy and the "
+               "festival is flooded. She stole {treasure}, the only thing that makes the sun shine. {captain} and {mate} power up!",
+         twist="Thunder rumbles, and a little gray cloud follows {mate}, raining on nobody else. Keep going!",
+         arrive="Rain pours over {island}. {boss} cackles on the top step, with {treasure} sparkling on her big hat.",
+         win="{captain} grabs {treasure}, and a huge rainbow stretches over {port}. The sun comes out, and the parties start again!"),
+    dict(island="the Chain Fortress", treasure="the Golden Key",  # Lord Chainlock
+         intro="{boss} has locked every door in {port} with glowing green chains! The school, the library and the toy store "
+               "are all shut. Only {treasure} at {island} can open them again. {captain} and {mate} power up!",
+         twist="Green chains are wrapping around the bridges now, too! {mate} spots {treasure} glinting in the tallest tower.",
+         arrive="Green chains rattle all over {island}. {boss} grins and twirls {treasure} on his finger.",
+         win="Click! {captain} turns {treasure}, and every chain in {port} falls away. The doors swing open, and everyone cheers!"),
+    dict(island="the Number Castle", treasure="the Golden Abacus",  # the Number Queen
+         intro="{boss} has scrambled every number in {port}! Clocks run backwards, price tags say \"banana\", and nobody knows "
+               "when lunch is. {captain} and {mate} power up and race to {island} to win back {treasure}.",
+         twist="The numbers on {mate}'s hero watch start jumbling up! Only right answers keep them in order. Hurry!",
+         arrive="Glowing purple numbers float all over {island}. {boss} holds {treasure} up high: \"Solve my puzzles, if you can!\"",
+         win="{boss} can't believe it: every answer was right! She drops {treasure}, and every number in {port} snaps back "
+             "into place."),
 ]
 
 # (name, what you see, its own trouble)
@@ -276,8 +300,8 @@ BOSS_HITS = ["Kapow! {boss} wobbles.", "Bam! {boss} tumbles backwards.", "Zing! 
 WEATHER = ["The hero watches glow: time to power up!", "Capes flap in the wind as the team takes off.",
            "The town bells ring: heroes needed!", "Hands in the middle... Team, go!"]  # how each quest opens
 PORTS = ["Blossom City", "Lantern Town", "Maple Harbor", "Snowcap Village"]
-TREASURES = ["the Rainbow Gem", "the Golden Hero Badge", "the Sun Pearl", "the Starlight Bell"]
-ISLANDS = ["Thunder Tower", "the Floating Castle", "Shadow Mountain", "the Cloud Fortress"]
+TREASURES = [quest["treasure"] for quest in QUESTS]  # each villain's quest names its own treasure and lair
+ISLANDS = [quest["island"] for quest in QUESTS]
 DIRECTIONS = ["up", "down", "left", "right"]
 
 

@@ -3,6 +3,7 @@ from collections import Counter
 import json
 import math
 import os
+import random
 from pathlib import Path
 import runpy
 import tempfile
@@ -1049,6 +1050,15 @@ class QuizProgressTests(unittest.TestCase):
                         for line in lines:
                             self.assertNotIn('{', line)
                             self.assertTrue(line.strip())
+        # In the Heroes theme each villain brings their own quest, lair and treasure.
+        import heroes
+        self.assertEqual(len(heroes.QUESTS), len(heroes.VILLAINS))
+        for seed in range(30):
+            voyage = story.new_voyage('heroes', 'molly', rng=random.Random(seed))
+            quest = heroes.QUESTS[voyage['boss']]
+            self.assertEqual(voyage['quest'], voyage['boss'])
+            self.assertEqual((voyage['island'], voyage['treasure']), (quest['island'], quest['treasure']))
+            self.assertIn(heroes.VILLAINS[voyage['boss']][0].lower(), voyage['tale'].lower())
         # Every crew member and villain draws.
         for theme in story.THEMES.values():
             for crew_id in theme.CREW:
