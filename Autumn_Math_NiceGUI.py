@@ -1558,9 +1558,10 @@ app.add_static_files('/art', Path(__file__).resolve().parent / 'art')  # hero pi
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
 #(15, "autumn", ["lcm", "gcf", "percent"])
 make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain", "geometry"])
-# Molly practices the 2s through 8s: each problem picks one table, times 2 through 10, on either side.
-# The 8s are 60% of problems (18 of every 30); the 2s through 7s share the rest evenly, about 7% each.
-make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 18}, multiplication_range=(2, 10))
+# Molly practices the 2s through 9s: each problem picks one table, times 2 through 10, on either side.
+# The 9s are 60% of problems (21 of every 35); the 2s through 8s share the rest evenly, about 6% each.
+make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 21},
+               multiplication_range=(2, 10))
 
 
 
