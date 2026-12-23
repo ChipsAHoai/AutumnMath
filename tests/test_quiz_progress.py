@@ -659,6 +659,33 @@ class QuizProgressTests(unittest.TestCase):
         for table in (2, 3, 4, 5, 6):
             self.assertAlmostEqual(picks[table] / 6000, 0.08, delta=0.02)
 
+    def test_missing_factor_times_problems(self):
+        import re
+        import handlers.arithmetic as arithmetic
+        import handlers.visuals as visuals
+        quiz = SimpleNamespace(clear_plot=lambda: None, multiplication_range=(2, 10), times_table={4: 1, 9: 1},
+                               missing_factor=0.4)
+        backwards = 0
+        for _ in range(3000):
+            arithmetic.times(quiz)
+            match = re.fullmatch(r"(\d+|__) × (\d+|__) = (\d+)", quiz.question)
+            if not match:
+                self.assertRegex(quiz.question, r"^\d+ × \d+ = \?$")
+                continue
+            backwards += 1
+            a, b, total = match.groups()
+            known = int(b if a == "__" else a)
+            self.assertIn(known, (4, 9))  # the table's number is the one shown
+            self.assertEqual(known * quiz.solution, int(total))
+            self.assertTrue(2 <= quiz.solution <= 10)
+            self.assertEqual(quiz.hint, {"kind": "missing", "a": known, "total": int(total)})
+            ET.fromstring(visuals.build_svg(quiz.hint))
+        self.assertAlmostEqual(backwards / 3000, 0.4, delta=0.04)
+        quiz.missing_factor = 0  # off by default for everyone else
+        for _ in range(200):
+            arithmetic.times(quiz)
+            self.assertRegex(quiz.question, r"^\d+ × \d+ = \?$")
+
     def test_proportions_have_whole_answers_and_safe_hints(self):
         import re
         import xml.dom.minidom

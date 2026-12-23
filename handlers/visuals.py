@@ -110,6 +110,21 @@ def times_trick(a: int, b: int):
     return None
 
 
+def missing_factor_svg(known: int, total: int) -> str:
+    """For "4 × __ = 28": rows of 4 dots, skip-counting up to 28. Counting the rows finds the missing factor."""
+    gap, radius, margin, top = 26, 9, 24, 48
+    rows = total // known
+    width = max(margin * 2 + known * gap + 70, 300)
+    parts = [_text(width / 2, 32, f"How many rows of {known} make {total}?", size=20, display=True)]
+    for r in range(rows):
+        cy = top + r * gap + gap / 2
+        for c in range(known):
+            parts.append(f'<circle cx="{margin + c * gap + gap / 2}" cy="{cy}" r="{radius}" fill="{ROW_COLORS[r % 2]}" />')
+        parts.append(_text(margin + known * gap + 16, cy + 6, str((r + 1) * known), size=18, anchor="start",
+                           display=True, bold=r == rows - 1))
+    return _svg(width, top + rows * gap + margin, parts)
+
+
 def dot_grid_svg(rows: int, cols: int, step: int = 1) -> str:
     """Step 1: rows of dots with skip-count labels, the last left for the kid to find.
     Step 2: the same dots split the way that times table's trick says."""
@@ -1189,6 +1204,8 @@ def build_svg(hint, step: int = 1) -> str:
     kind = hint.get("kind")
     if kind == "dots":
         return dot_grid_svg(hint["a"], hint["b"], step)
+    if kind == "missing":
+        return missing_factor_svg(hint["a"], hint["total"])
     if kind == "blocks":
         return base_ten_svg(hint["a"], hint["b"], hint["op"])
     if kind == "venn":

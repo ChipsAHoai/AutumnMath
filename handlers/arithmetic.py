@@ -58,9 +58,16 @@ def times(quiz):
             x, y = y, x
     else:
         x, y = random.randint(lower, upper), random.randint(lower, upper)
-    quiz.solution = x * y
-    quiz.question = f"{x} × {y} = ?"
-    quiz.hint = {"kind": "dots", "a": x, "b": y}
+    if random.random() < getattr(quiz, "missing_factor", 0):
+        # Asked backwards: the table's number is shown, the other factor is the answer. "4 × __ = 28"
+        known, missing = (x, y) if x == table or not table else (y, x)
+        quiz.solution = missing
+        quiz.question = f"{known} × __ = {x * y}" if known == x else f"__ × {known} = {x * y}"
+        quiz.hint = {"kind": "missing", "a": known, "total": x * y}
+    else:
+        quiz.solution = x * y
+        quiz.question = f"{x} × {y} = ?"
+        quiz.hint = {"kind": "dots", "a": x, "b": y}
     quiz.clear_plot()
 
 
