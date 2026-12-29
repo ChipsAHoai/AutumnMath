@@ -187,7 +187,22 @@ input[type="range"] { width: 100%; accent-color: var(--cool); }
 }
 .years .start { flex: 1.4 1 100px; border-color: var(--ink); background: var(--mark); color: var(--on-mark); }
 
+/* step 8: one number, three ways */
+.conv { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.conv .grid100 { max-width: 220px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.card {
+  border: 2px solid var(--line); border-radius: 14px; padding: 10px 8px; text-align: center;
+  display: grid; gap: 4px; background: var(--surface);
+}
+.card .kind { font: 700 .75rem/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.card .val { font: 800 1.7rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.card.start { border-color: var(--cool); background: var(--cool-soft); }
+.rules { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.rules b { color: var(--cool); }
+
 @media (max-width: 600px) {
+  .conv { grid-template-columns: minmax(0, 1fr); }
   .hundred { grid-template-columns: minmax(0, 1fr); }
   .grid100 { max-width: 320px; }
   .bench { padding: 18px; }
@@ -229,13 +244,14 @@ h1 .hl {
   <header style="display:grid;gap:12px">
     <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html" aria-current="page">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html">Equations</a><a href="slope.html">Slope</a><a href="geometry.html">Circles & Volume</a></nav>
     <h1>Seeing <span class="pct">Percents</span></h1>
-    <p class="lede">Seven short steps. Each one turns a percent into a picture: a square of 100, then a money bar cut into equal boxes. Do them together, in order, with Autumn moving the sliders. Steps 5 to 7 are the harder kinds: working backwards, interest, and percent error.</p>
+    <p class="lede">Eight short steps. Each one turns a percent into a picture: a square of 100, then a money bar cut into equal boxes. Do them together, in order, with Autumn moving the sliders. Steps 5 to 7 are the harder kinds: working backwards, interest, and percent error. Step 8 shows that a fraction, a decimal and a percent can be the same number.</p>
   </header>
 
   <details class="note"><summary>For grown-ups: Why percents are tricky</summary>
     <ul>
       <li><strong>A percent isn't an amount by itself.</strong> 25% of $40 is $10, but 25% of $200 is $50. It's always a percent <em>of</em> something, so she needs to see the whole first.</li>
       <li><strong>The app asks two questions in a row.</strong> First the discount (the part that comes off), then the sale price (what's left). Those are different pieces of the same bar.</li>
+      <li><strong>Fractions, decimals and percents are one idea.</strong> 3/4, 0.75 and 75% are the same 75 squares out of 100. The app asks her to turn one into the other two, so step 8 shows the moves between them and why each one works.</li>
       <li><strong>"What percent?" goes backwards.</strong> She knows the dollars and has to work out the share. Counting equal boxes turns that into counting.</li>
     </ul>
   </details>
@@ -362,6 +378,36 @@ h1 .hl {
       <p class="say">First find how far off the guess was. Then ask "what percent of the <em>real</em> amount is that?", the same way as step 4. Always compare with the real amount, not the guess.</p>
     </header>
     <div class="stepper" id="s7box"></div>
+  </section>
+
+  <!-- Step 8 -->
+  <section class="bench" aria-labelledby="s8">
+    <header>
+      <span class="eyebrow">Step 8</span>
+      <h2 id="s8">One number, three ways: fraction, decimal, percent</h2>
+      <p class="say">3/4, 0.75 and 75% all mean the same amount: 75 squares out of 100. They're three ways to write one number. Pick a number to see it all three ways, and how to get from one to the others.</p>
+    </header>
+    <div class="chips" id="s8pick" aria-label="Pick a number"></div>
+    <div class="conv">
+      <div class="grid100" id="grid8" role="img" aria-label="100 squares, some colored"></div>
+      <div style="display:grid;gap:14px">
+        <div class="cards" id="s8cards"></div>
+        <div class="work" id="s8work"></div>
+      </div>
+    </div>
+    <div class="note" style="gap:6px">
+      <h3>The moves</h3>
+      <ul class="rules">
+        <li><b>Fraction → decimal:</b> top ÷ bottom. 3/4 is 3 ÷ 4 = 0.75.</li>
+        <li><b>Decimal → percent:</b> × 100: move the decimal point 2 places right. 0.75 → 75%.</li>
+        <li><b>Percent → decimal:</b> ÷ 100: move the decimal point 2 places left. 75% → 0.75.</li>
+        <li><b>Percent → fraction:</b> put it over 100, then simplify. 75% = 75/100 = 3/4.</li>
+        <li><b>Decimal → fraction:</b> its last place says the bottom: 0.75 is 75 hundredths, 75/100, then simplify to 3/4.</li>
+        <li><b>Doesn't come out even?</b> 1 ÷ 3 = 0.3333… goes on forever. Round the decimal to the nearest thousandth (0.333) and the percent to the nearest tenth (33.3%).</li>
+      </ul>
+    </div>
+    <h3 style="margin:0;font:700 1.05rem var(--body)">Try one</h3>
+    <div class="stepper" id="s8box"></div>
   </section>
 </div>
 
@@ -561,7 +607,7 @@ const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 function stepper(host, make) {
   let p, step;
   host.innerHTML = `<p class="story"></p><div class="pic"></div><div class="steps"></div>
-    <div class="guess"><input inputmode="decimal" placeholder="?" aria-label="Your answer">
+    <div class="guess"><input inputmode="text" placeholder="?" aria-label="Your answer">
     <button data-act="check">Check</button><button class="primary" data-act="next">Show next step</button>
     <button data-act="new">New problem</button><span class="fb" aria-live="polite"></span></div>`;
   const q = (sel) => host.querySelector(sel);
@@ -576,7 +622,11 @@ function stepper(host, make) {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "next") { step = Math.min(step + 1, p.steps.length); render(); }
     if (act === "new") fresh();
-    if (act === "check") {
+    if (act === "check" && p.check) {  // its own check, for answers like 3/4: true, or a nudge to show
+      const result = p.check(q("input").value.trim()), fb = q(".fb");
+      if (result === true) { fb.textContent = `Yes! ${p.shown}`; fb.className = "fb good"; step = p.steps.length; render(); }
+      else { fb.textContent = result || "Not yet. Try the next step."; fb.className = "fb bad"; }
+    } else if (act === "check") {
       const g = parseFloat(q("input").value.replace(/[$,%]/g, "")), fb = q(".fb");
       if (Number.isNaN(g)) { fb.textContent = "Type a number."; fb.className = "fb bad"; }
       else if (Math.abs(g - p.answer) < 1e-9) { fb.textContent = `Yes! ${p.shown}`; fb.className = "fb good"; step = p.steps.length; render(); }
@@ -650,6 +700,118 @@ stepper($("s7box"), () => {
       `Compare with the real amount, ${actual}: 1% of ${actual} is ${actual / 100}.`,
       `${off} ÷ ${actual / 100} = <b>${pct}</b>, so the percent error is ${pct}%.`,
     ],
+  };
+});
+
+/* Step 8: one number as a fraction, a decimal and a percent. Same kinds and rounding as handlers/convert.py. */
+const strip = (x) => String(+x.toFixed(6));
+const exact = (n, d) => (n * 1000) % d === 0;              // ends within 3 decimal places
+const decOf = (n, d) => (exact(n, d) ? strip(n / d) : strip(+(n / d).toFixed(3)));
+const pctOf = (n, d) => (exact(n, d) ? strip((n * 100) / d) : strip(+((n * 100) / d).toFixed(1)));
+const longDec = (n, d) => `${(n / d).toFixed(4)}…`;
+function simplify(n, d) {
+  const g = gcd(n, d);
+  return g === 1 ? `${n}/${d} is already in simplest form` : `${n}/${d} → divide top and bottom by ${g} → <b>${n / g}/${d / g}</b>`;
+}
+const S8 = [
+  ["fraction", 3, 4], ["fraction", 2, 5], ["fraction", 3, 8], ["fraction", 1, 3], ["fraction", 3, 11],
+  ["percent", 23, 100], ["percent", 16, 100], ["decimal", 35, 100], ["decimal", 125, 1000],
+];
+const shownAs = (kind, n, d) => (kind === "fraction" ? `${n}/${d}` : kind === "percent" ? `${strip((n * 100) / d)}%` : strip(n / d));
+const cells8 = Array.from({ length: 100 }, () => {
+  const c = document.createElement("div");
+  c.className = "cell";
+  $("grid8").appendChild(c);
+  return c;
+});
+let s8 = S8[0];
+S8.forEach((item) => {
+  const b = document.createElement("button");
+  b.textContent = shownAs(...item);
+  b.setAttribute("aria-pressed", item === s8);
+  b.onclick = () => {
+    s8 = item;
+    $("s8pick").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    step8();
+  };
+  $("s8pick").appendChild(b);
+});
+function step8() {
+  const [kind, n, d] = s8, g = gcd(n, d), fn = n / g, fd = d / g, even = exact(n, d);
+  const pct = (n * 100) / d, full = Math.floor(pct + 1e-9), part = pct - full;
+  cells8.forEach((c, i) => {
+    c.classList.toggle("on", i < full);
+    c.style.background = i === full && part > 0.01
+      ? `linear-gradient(90deg, var(--mark) ${part * 100}%, var(--paper) ${part * 100}%)` : "";
+  });
+  const about = even ? "" : "≈ ";
+  const cards = [["fraction", `${fn}/${fd}`], ["decimal", `${about}${decOf(n, d)}`], ["percent", `${about}${pctOf(n, d)}%`]];
+  $("s8cards").innerHTML = cards.map(([k, v]) =>
+    `<div class="card${k === kind ? " start" : ""}"><span class="kind">${k}${k === kind ? " (start)" : ""}</span><span class="val">${v}</span></div>`).join("");
+  const dec = decOf(n, d), lines = [];
+  if (kind === "fraction") {
+    lines.push(`<p>Fraction → decimal: top ÷ bottom. ${n} ÷ ${d} = ${even ? `<b>${dec}</b>` : `${longDec(n, d)}, which goes on forever, so round to the nearest thousandth: <b>${dec}</b>`}</p>`);
+    lines.push(`<p>Decimal → percent: × 100, so move the point 2 places right. ${even ? dec : longDec(n, d)} → ${even ? `<b>${pctOf(n, d)}%</b>` : `${((n * 100) / d).toFixed(2)}…%, rounded to the nearest tenth: <b>${pctOf(n, d)}%</b>`}</p>`);
+  } else if (kind === "percent") {
+    lines.push(`<p>Percent → fraction: put it over 100, then simplify. ${strip(pct)}% = ${simplify(n, d)}</p>`);
+    lines.push(`<p>Percent → decimal: ÷ 100, so move the point 2 places left. ${strip(pct)}% → <b>${dec}</b></p>`);
+  } else {
+    const places = String(d).length - 1, name = { 1: "tenths", 2: "hundredths", 3: "thousandths" }[places];
+    lines.push(`<p>Decimal → fraction: ${dec} has ${places} decimal place${places > 1 ? "s" : ""}, so it's ${n} ${name}: ${simplify(n, d)}</p>`);
+    lines.push(`<p>Decimal → percent: × 100, so move the point 2 places right. ${dec} → <b>${pctOf(n, d)}%</b></p>`);
+  }
+  lines.push(`<p style="color:var(--muted)">On the grid: ${even ? "" : "about "}${pctOf(n, d)} of the 100 squares${part > 0.01 ? " (part of the last one)" : ""}.</p>`);
+  $("s8work").innerHTML = lines.join("");
+}
+step8();
+
+// Practice: one step at a time, like the app's two-part problems.
+const EVEN_D = [2, 4, 5, 8, 10, 20, 25, 40, 50], REPEAT_D = [3, 6, 7, 9, 11, 12];
+const coprime = (d) => { const ns = []; for (let n = 1; n < d; n++) if (gcd(n, d) === 1) ns.push(n); return pick(ns); };
+function checkFraction(want) {
+  return (typed) => {
+    const m = typed.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (!m) return "Write it as a fraction, like 3/4.";
+    const [a, b] = [+m[1], +m[2]];
+    if (!b || a * want[1] !== b * want[0]) return false;
+    return gcd(a, b) === 1 ? true : "Same amount! Now put it in simplest form.";
+  };
+}
+function checkNumber(want) {
+  return (typed) => {
+    if (typed.includes("/")) return "Write it as a number, not a fraction.";
+    const g = parseFloat(typed.replace(/[%,]/g, ""));
+    return Number.isNaN(g) ? "Type a number." : Math.abs(g - want) < 1e-9;
+  };
+}
+stepper($("s8box"), () => {
+  const kind = pick(["toPercent", "toDecimal", "pctToFraction", "decToFraction"]);
+  if (kind === "toPercent" || kind === "toDecimal") {
+    const d = pick(Math.random() < 0.55 ? EVEN_D : REPEAT_D), n = coprime(d), even = exact(n, d);
+    const toPct = kind === "toPercent", answer = toPct ? pctOf(n, d) : decOf(n, d);
+    return {
+      text: `What is ${n}/${d} as a ${toPct ? "percent" : "decimal"}?${even ? "" : toPct ? " Round to the nearest tenth of a percent." : " Round to the nearest thousandth."}`,
+      check: checkNumber(+answer), shown: toPct ? `${answer}%` : answer,
+      steps: [
+        `Top ÷ bottom: ${n} ÷ ${d} = <b>${even ? decOf(n, d) : longDec(n, d)}</b>`,
+        toPct ? `× 100: move the point 2 places right → <b>${even ? pctOf(n, d) : ((n * 100) / d).toFixed(2) + "…"}%</b>`
+              : (even ? `It comes out even: <b>${answer}</b>` : `Round to the nearest thousandth (3 places): <b>${answer}</b>`),
+        ...(toPct && !even ? [`Round to the nearest tenth: <b>${answer}%</b>`] : []),
+      ],
+    };
+  }
+  if (kind === "pctToFraction") {
+    const n = rnd(1, 99), g = gcd(n, 100);
+    return {
+      text: `Write ${n}% as a fraction in simplest form.`, check: checkFraction([n / g, 100 / g]), shown: `${n / g}/${100 / g}`,
+      steps: [`Percent means out of 100: ${n}% = <b>${n}/100</b>`, simplify(n, 100)],
+    };
+  }
+  const d = pick([10, 100, 1000]), n = coprime(d), g = gcd(n, d), dec = strip(n / d);
+  const name = { 10: "tenths", 100: "hundredths", 1000: "thousandths" }[d];
+  return {
+    text: `Write ${dec} as a fraction in simplest form.`, check: checkFraction([n / g, d / g]), shown: `${n / g}/${d / g}`,
+    steps: [`${dec} has ${String(d).length - 1} decimal place${d > 10 ? "s" : ""}, so it's ${n} ${name}: <b>${n}/${d}</b>`, simplify(n, d)],
   };
 });
 </script>
