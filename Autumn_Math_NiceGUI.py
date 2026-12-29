@@ -168,6 +168,7 @@ LEARN_TOPICS = {
     "algebra.html": "Equations",
     "slope.html": "Slope",
     "geometry.html": "Circles & Volume",
+    "pi.html": "π",
 }
 LEARN_PAGES = {
     "*": "multiplication.html", "x": "multiplication.html",

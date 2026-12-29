@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seeing π</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: one narrow column on graph paper; each step is a lab bench with a picture on top and words underneath. */
+:root {
+  --paper: #f8fafd;
+  --gridline: #e2e9f3;
+  --surface: #ffffff;
+  --ink: #1b2737;
+  --muted: #5b6a7e;
+  --line: #cfd9e6;
+  --mark: #ffc83d;
+  --mark-soft: #fff1c4;
+  --on-mark: #1b2737;
+  --cool: #1d6a86;
+  --cool-soft: #e3f1f6;
+  --strike: #c8394d;
+  --tax: #2f8a57;
+  --orange: #d9681a;
+  --purple: #7650d0;
+  --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #10161f; --gridline: #1a2331; --surface: #172131; --ink: #e8eef6; --muted: #9babbf;
+    --line: #2d3a4d; --mark: #f0b429; --mark-soft: #3d3215; --cool: #62b6d6; --cool-soft: #16303b;
+    --strike: #f07082; --tax: #6cc596; --orange: #f39a52; --purple: #a88bf0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10161f; --gridline: #1a2331; --surface: #172131; --ink: #e8eef6; --muted: #9babbf;
+  --line: #2d3a4d; --mark: #f0b429; --mark-soft: #3d3215; --cool: #62b6d6; --cool-soft: #16303b;
+  --strike: #f07082; --tax: #6cc596; --orange: #f39a52; --purple: #a88bf0; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--gridline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gridline) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  font: 17px/1.55 var(--body);
+}
+.wrap {
+  max-width: 760px; margin: 0 auto;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px;
+}
+h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 7vw, 3.4rem); }
+h1 .pct { background: linear-gradient(transparent 55%, var(--mark) 55%); padding: 0 .1em; }
+h2 { font-size: 1.6rem; }
+p { margin: 0; }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 60ch; }
+.eyebrow { font: 700 .78rem/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--cool); }
+
+.note {
+  background: var(--cool-soft); border-radius: 14px; padding: 20px 22px;
+  display: grid; gap: 10px;
+}
+.note h3 { margin: 0; font: 700 1.05rem var(--body); }
+.note ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+
+.bench {
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px;
+  padding: 24px; display: grid; gap: 18px;
+}
+.bench header { display: grid; gap: 6px; }
+.bench .say { max-width: 62ch; }
+
+/* step 1: hundred grid */
+.hundred { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; align-items: center; }
+.grid100 {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+  aspect-ratio: 1; max-width: 100%;
+}
+.cell { border-radius: 3px; background: var(--paper); border: 1px solid var(--line); transition: background .15s; }
+.cell.on { background: var(--mark); border-color: var(--mark); }
+.readout { display: grid; gap: 12px; }
+.big { font: 800 4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.same { display: flex; flex-wrap: wrap; gap: 8px; }
+.same span {
+  border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 12px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+button, .chip {
+  font: 700 .95rem var(--body); color: var(--ink); background: var(--surface);
+  border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer;
+}
+button:hover { border-color: var(--cool); }
+button[aria-pressed="true"] { background: var(--cool); border-color: var(--cool); color: var(--surface); }
+button.primary { background: var(--cool); border-color: var(--cool); color: var(--surface); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+
+.slider { display: grid; gap: 6px; }
+.slider label { font-weight: 700; display: flex; justify-content: space-between; gap: 12px; }
+.slider output { font-variant-numeric: tabular-nums; color: var(--cool); }
+input[type="range"] { width: 100%; accent-color: var(--cool); }
+
+/* money bars */
+.bar {
+  position: relative; height: 64px; border-radius: 10px; overflow: hidden;
+  border: 2px solid var(--ink); background: var(--surface);
+  display: flex;
+}
+.bar .box {
+  flex: 1; border-right: 1.5px dashed var(--line); position: relative; z-index: 1;
+  display: grid; place-items: end center; padding-bottom: 6px;
+  font: 700 .8rem var(--body); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.bar .box:last-child { border-right: 0; }
+.bar .box.on { color: var(--on-mark); }
+.bar .fill {
+  position: absolute; inset: 0 auto 0 0; background: var(--mark); transition: width .25s;
+}
+.ticks { position: relative; height: 22px; font: 700 .8rem var(--body); color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+.whole-label { font: 700 1rem var(--body); display: flex; justify-content: space-between; }
+
+.work {
+  background: var(--paper); border-radius: 12px; padding: 14px 16px;
+  display: grid; gap: 6px; font-variant-numeric: tabular-nums;
+}
+.work b { color: var(--cool); }
+.answer { font: 800 1.5rem var(--display); }
+
+/* sale / tax */
+.track { position: relative; height: 64px; display: flex; }
+.seg { height: 100%; transition: width .25s; }
+.seg.pay { background: var(--mark); border: 2px solid var(--ink); }
+.seg.off {
+  background: repeating-linear-gradient(45deg, var(--strike) 0 5px, transparent 5px 11px);
+  border: 2px solid var(--strike); border-right: 0;
+}
+.seg.tax { background: var(--tax); border: 2px solid var(--ink); border-left: 0; }
+.seg.pay.first { border-radius: 10px 0 0 10px; }
+.seg.off { border-radius: 10px 0 0 10px; }
+.seg.pay.last, .seg.tax { border-radius: 0 10px 10px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.sw { width: 18px; height: 18px; border-radius: 4px; border: 2px solid var(--ink); flex: none; }
+.sw.pay { background: var(--mark); }
+.sw.off { border-color: var(--strike); background: repeating-linear-gradient(45deg, var(--strike) 0 3px, transparent 3px 6px); }
+.sw.tax { background: var(--tax); }
+
+/* find the percent */
+.story { font-size: 1.15rem; font-weight: 700; max-width: 56ch; }
+.bar.twenty .box { font-size: .7rem; place-items: center; color: var(--ink); }
+.bar.twenty.hide-boxes .box { border-right-color: transparent; }
+.steps { display: grid; gap: 8px; }
+.steps p { padding-left: 14px; border-left: 3px solid var(--mark); }
+.steps p[hidden] { display: none; }
+.guess { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.guess input {
+  width: 6.5em; font: 700 1.05rem var(--body); padding: 8px 10px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.fb { font-weight: 700; }
+.fb.good { color: var(--tax); }
+.fb.bad { color: var(--strike); }
+
+
+@media (max-width: 600px) {
+  .hundred { grid-template-columns: minmax(0, 1fr); }
+  .grid100 { max-width: 320px; }
+  .bench { padding: 18px; }
+  .big { font-size: 3.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* Page basics (the mocks got these from the artifact viewer). */
+body { margin: 0; }
+[hidden] { display: none !important; }
+.topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.topics a {
+  font: 700 .9rem var(--body); color: var(--ink); text-decoration: none;
+  border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--surface);
+}
+.topics a[aria-current="page"] { background: var(--cool); border-color: var(--cool); color: var(--surface); }
+details.note summary { font-weight: 700; cursor: pointer; }
+details.note[open] summary { margin-bottom: 4px; }
+/* Same title highlight as the app: an underline pulled up behind the letters (a background sits below Baloo's descent). */
+h1 .hl {
+  background: none; padding: 0;
+  text-decoration: underline; text-decoration-color: var(--mark); text-decoration-thickness: .38em;
+  text-underline-offset: -.28em; text-decoration-skip-ink: none;
+}
+/* 5/6 drawn as 5 over a bar over 6 (see the script at the end of the page). */
+.frac {
+  display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle;
+  line-height: 1; font-size: .85em; margin: 0 .12em; font-variant-numeric: tabular-nums;
+}
+.frac > span:first-child { border-bottom: .09em solid currentColor; padding: 0 .12em .08em; }
+.frac > span:last-child { padding-top: .08em; }
+
+/* shapes */
+.fig { width: 100%; height: auto; display: block; }
+.fig .lab { font: 800 18px var(--display); fill: var(--ink); text-anchor: middle; }
+.fig .lab.small { font-size: 14px; }
+.fig .lab[text-anchor="start"] { text-anchor: start; }
+.fig .purple { fill: var(--purple); }
+.fig .orange { fill: var(--orange); }
+.fig .cool { fill: var(--cool); }
+.fig .ring { fill: none; stroke: var(--orange); stroke-width: 5; }
+.fig .across { stroke: var(--purple); stroke-width: 4; stroke-linecap: round; }
+.fig .around { stroke: var(--orange); stroke-width: 6; stroke-linecap: round; }
+.fig .tall { stroke: var(--cool); stroke-width: 3; }
+.fig .fill-mark { fill: var(--mark-soft); stroke: var(--ink); stroke-width: 2; }
+.fig .dashed { stroke-dasharray: 6 5; }
+.fig .square { fill: var(--mark); fill-opacity: .85; stroke: var(--ink); stroke-width: 2; }
+.fig .cube { fill: var(--mark-soft); stroke: var(--ink); stroke-width: 1.2; }
+.fig .cube.low { fill: var(--mark); }
+.fig .cube.top { fill: var(--surface); }
+.fig .cube.side { fill: var(--line); }
+.fig .cube.side.low { fill: var(--mark); fill-opacity: .7; }
+.fig .can { fill: var(--cool-soft); stroke: var(--ink); stroke-width: 2; }
+.fig .lid { fill: var(--mark); stroke: var(--ink); stroke-width: 2; }
+.sliders3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* step 2: a table of real circles */
+.pitable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pitable th, .pitable td { padding: 8px 10px; border-bottom: 1.5px solid var(--line); text-align: left; }
+.pitable th { font: 700 .8rem var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pitable td b { color: var(--cool); }
+.guess label { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; }
+@media (max-width: 600px) { .pitable th, .pitable td { padding: 6px 4px; font-size: .9rem; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:12px">
+    <nav class="topics" aria-label="Topics"><a href="multiplication.html">Multiplication</a><a href="fractions.html">Fractions</a><a href="percent.html">Percents</a><a href="lcm-gcf.html">LCM & GCF</a><a href="algebra.html">Equations</a><a href="slope.html">Slope</a><a href="geometry.html">Circles & Volume</a><a href="pi.html" aria-current="page">π</a></nav>
+    <h1>Seeing <span class="hl">π</span></h1>
+    <p class="lede">Five short steps about one special number. Roll a wheel, measure real circles, squeeze π between two shapes, then see why π shows up in a circle's area too. Do them together, with Autumn pressing the buttons and moving the sliders.</p>
+  </header>
+
+  <details class="note"><summary>For grown-ups: What π is (and isn't)</summary>
+    <ul>
+      <li><strong>π is a comparison, not a measurement.</strong> It's how many times the distance across a circle fits around it. Every circle, a coin or a Ferris wheel, gives the same answer, about 3.14. That's why one number works for all of them.</li>
+      <li><strong>The formulas come from that one idea.</strong> Around = π × across. And because a circle can be cut and rearranged into a rectangle π × r wide and r tall, inside = π × r × r.</li>
+      <li><strong>Around or inside?</strong> Most mix-ups are using the area formula for a fence, or the other way round. Step 5 practices just that choice.</li>
+      <li><strong>Try step 2 for real.</strong> A piece of string and a ruler on a can, a cup or a plate makes π feel real.</li>
+    </ul>
+  </details>
+
+  <!-- Step 1 -->
+  <section class="bench" aria-labelledby="s1">
+    <header>
+      <span class="eyebrow">Step 1</span>
+      <h2 id="s1">Roll a wheel one turn</h2>
+      <p class="say">Paint a dot on a wheel and roll it along the ground for exactly one turn. The line it leaves is the distance around the wheel, its <b>circumference</b>. Now lay the wheel's width, its <b>diameter</b>, along that line. It fits 3 times, with a little bit left over. That "3 and a bit" is π.</p>
+    </header>
+    <div class="chips" id="s1sizes" aria-label="Wheel size"></div>
+    <svg id="s1svg" class="fig" viewBox="0 0 640 300" role="img" aria-label="A wheel rolling one turn, leaving a line as long as its circumference"></svg>
+    <div class="chips"><button class="primary" id="s1roll">Roll it one turn</button></div>
+    <div class="work" id="s1work"></div>
+  </section>
+
+  <!-- Step 2 -->
+  <section class="bench" aria-labelledby="s2">
+    <header>
+      <span class="eyebrow">Step 2</span>
+      <h2 id="s2">Every circle, the same π</h2>
+      <p class="say">Big or small, it doesn't matter. Divide the distance around by the distance across, and every circle gives the same number. That's what makes π special.</p>
+    </header>
+    <table class="pitable">
+      <thead><tr><th>Circle</th><th>Across</th><th>Around</th><th>Around ÷ across</th></tr></thead>
+      <tbody id="s2rows"></tbody>
+    </table>
+    <p class="say" style="color:var(--muted)">Real π never ends: 3.14159265358979… We use 3.14, which is close enough for almost everything.</p>
+    <div class="note" style="gap:10px">
+      <h3>Measure your own</h3>
+      <p>Wrap a string around a can, a cup or a plate, then measure the string. Measure straight across the widest part, through the middle.</p>
+      <div class="guess">
+        <label>Around <input id="s2around" inputmode="decimal" placeholder="25"></label>
+        <label>Across <input id="s2across" inputmode="decimal" placeholder="8"></label>
+        <span class="fb" id="s2fb" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 3 -->
+  <section class="bench" aria-labelledby="s3">
+    <header>
+      <span class="eyebrow">Step 3</span>
+      <h2 id="s3">Why a bit more than 3? Squeeze it.</h2>
+      <p class="say">Put a hexagon inside the circle. Its 6 sides are each as long as the radius, so all the way around it is exactly 3 diameters. The circle bulges out past it, so the circle's way around is a bit more than 3. Add more sides and the shape hugs the circle tighter. A shape outside the circle squeezes from the other side. More than 2,000 years ago, Archimedes did this with 96 sides.</p>
+    </header>
+    <svg id="s3svg" class="fig" viewBox="0 0 560 280" role="img" aria-label="A circle with a shape inside it and a shape outside it"></svg>
+    <div class="slider">
+      <label for="s3range">Sides <output id="s3out">6</output></label>
+      <input type="range" id="s3range" min="0" max="5" step="1" value="0">
+    </div>
+    <div class="work" id="s3work"></div>
+  </section>
+
+  <!-- Step 4 -->
+  <section class="bench" aria-labelledby="s4">
+    <header>
+      <span class="eyebrow">Step 4</span>
+      <h2 id="s4">Why π is in the area, too</h2>
+      <p class="say">Cut a circle into pizza slices and lay them in a row, pointing up, down, up, down. They make a shape that's almost a rectangle. Its top and bottom are each half the way around the circle, π × r. Its height is the radius, r. So the area is π × r × r. More slices make it a better rectangle.</p>
+    </header>
+    <svg id="s4svg" class="fig" viewBox="0 0 520 230" role="img" aria-label="A circle cut into slices, laid out as a near-rectangle"></svg>
+    <div class="slider">
+      <label for="s4range">Slices <output id="s4out">8</output></label>
+      <input type="range" id="s4range" min="4" max="32" step="2" value="8">
+    </div>
+    <div class="work" id="s4work"></div>
+  </section>
+
+  <!-- Step 5 -->
+  <section class="bench" aria-labelledby="s5">
+    <header>
+      <span class="eyebrow">Step 5</span>
+      <h2 id="s5">Around, or inside?</h2>
+      <p class="say">Every circle problem asks one of two things. <b>Around</b> is a length, like a fence or a ribbon: circumference = π × diameter. <b>Inside</b> is space to cover, like paint or grass: area = π × r × r. Which one does each job need?</p>
+    </header>
+    <p class="story" id="s5story"></p>
+    <div class="chips">
+      <button id="s5around">⭕ Around (circumference)</button>
+      <button id="s5inside">🟡 Inside (area)</button>
+      <button class="primary" id="s5next">Next one</button>
+    </div>
+    <p class="fb" id="s5fb" aria-live="polite"></p>
+    <p style="color:var(--muted)" id="s5score"></p>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const num = (x, places = 2) => `${+x.toFixed(places)}`;
+const PI = 3.14;
+const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Step 1: a wheel rolls one turn; a painted dot traces it; the line it leaves is 3 diameters and a bit */
+const UNIT = 40, GROUND = 190, X0 = 30;
+let s1d = 3, s1t = 0, s1timer = null;
+[2, 3, 4].forEach((d) => {
+  const b = document.createElement("button");
+  b.textContent = `${["", "", "Small", "Medium", "Big"][d]} wheel (across ${d})`;
+  b.setAttribute("aria-pressed", d === s1d);
+  b.onclick = () => {
+    s1d = d; s1t = 0; cancelAnimationFrame(s1timer);
+    $("s1sizes").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw1();
+  };
+  $("s1sizes").appendChild(b);
+});
+function draw1() {
+  const D = s1d * UNIT, R = D / 2, C = Math.PI * D, t = s1t;
+  const cx = X0 + R + t * C, cy = GROUND - R, th = t * 2 * Math.PI;
+  const dot = [cx - R * Math.sin(th), cy + R * Math.cos(th)];
+  const across = [cx - R * Math.cos(th), cy - R * Math.sin(th), cx + R * Math.cos(th), cy + R * Math.sin(th)];
+  let html = `<path d="M${X0 - 10} ${GROUND} H630" stroke="var(--line)" stroke-width="2"/>`;
+  html += `<path d="M${X0} ${GROUND} H${X0 + t * C}" class="around"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="${R}" class="fill-mark"/>
+    <path d="M${across[0]} ${across[1]} L${across[2]} ${across[3]}" class="across"/>
+    <circle cx="${dot[0]}" cy="${dot[1]}" r="7" fill="var(--strike)"/>`;
+  if (t >= 1) {  // lay the diameter along the line: 3 times, and a bit
+    for (let i = 0; i < 3; i++)
+      html += `<path d="M${X0 + i * D + 3} ${GROUND + 26} H${X0 + (i + 1) * D - 3}" class="across"/>
+        <text x="${X0 + (i + 0.5) * D}" y="${GROUND + 50}" class="lab purple small">${i + 1}</text>`;
+    html += `<path d="M${X0 + 3 * D + 3} ${GROUND + 26} H${X0 + C}" stroke="var(--strike)" stroke-width="4" stroke-linecap="round"/>
+      <text x="${X0 + 3 * D + 4}" y="${GROUND + 72}" class="lab small" text-anchor="start" fill="var(--strike)">a bit (0.14)</text>
+      <text x="${X0 + C / 2}" y="${GROUND - D - 18}" class="lab orange">around = 3.14 × ${s1d} = ${num(PI * s1d)}</text>`;
+  }
+  $("s1svg").innerHTML = html;
+  $("s1work").innerHTML = t >= 1
+    ? `<p>The wheel is ${s1d} across. One turn rolled out a line ${num(PI * s1d)} long.</p>
+       <p class="answer">around ÷ across = ${num(PI * s1d)} ÷ ${s1d} = 3.14 = π</p>
+       <p style="color:var(--muted)">Try a different wheel. The line changes, but it always fits 3 and a bit wheel-widths.</p>`
+    : `<p>Press <b>Roll it</b> and watch the red dot go once around.</p>`;
+}
+$("s1roll").onclick = () => {
+  cancelAnimationFrame(s1timer);
+  if (still) { s1t = 1; draw1(); return; }
+  const start = performance.now();
+  const frame = (now) => {
+    s1t = Math.min((now - start) / 2600, 1);
+    draw1();
+    if (s1t < 1) s1timer = requestAnimationFrame(frame);
+  };
+  s1timer = requestAnimationFrame(frame);
+};
+draw1();
+
+/* Step 2: real circles, the same ratio; and her own measurement */
+const THINGS = [["🪙 A coin", 2, "cm"], ["🥤 A cup", 8, "cm"], ["🍕 A pizza", 12, "in"], ["🚲 A bike wheel", 26, "in"],
+  ["🎡 A Ferris wheel", 50, "m"]];
+$("s2rows").innerHTML = THINGS.map(([name, d, u]) =>
+  `<tr><td>${name}</td><td>${d} ${u}</td><td>${num(PI * d)} ${u}</td><td><b>${num(PI * d)} ÷ ${d} = 3.14</b></td></tr>`).join("");
+function s2() {
+  const a = parseFloat($("s2around").value), d = parseFloat($("s2across").value), fb = $("s2fb");
+  if (!(a > 0 && d > 0)) { fb.textContent = ""; return; }
+  const r = a / d;
+  if (r > 2.85 && r < 3.45) {
+    fb.textContent = `${num(a)} ÷ ${num(d)} = ${num(r)}. That's close to π! Measuring by hand is never perfect.`;
+    fb.className = "fb good";
+  } else {
+    fb.textContent = `${num(a)} ÷ ${num(d)} = ${num(r)}. Hmm, check: around is the string all the way round, across goes through the middle.`;
+    fb.className = "fb bad";
+  }
+}
+$("s2around").addEventListener("input", s2);
+$("s2across").addEventListener("input", s2);
+
+/* Step 3: a shape inside and a shape outside the circle squeeze π between them */
+const SIDES = [6, 8, 12, 24, 48, 96];
+function draw3() {
+  const n = SIDES[+$("s3range").value], R = 110, cx = 140, cy = 140, a = Math.PI / n;
+  const pts = (rad) => Array.from({ length: n }, (_, k) => {
+    const t = (2 * Math.PI * k) / n - Math.PI / 2;
+    return `${(cx + rad * Math.cos(t)).toFixed(1)},${(cy + rad * Math.sin(t)).toFixed(1)}`;
+  }).join(" ");
+  const inside = n * Math.sin(a), outside = n * Math.tan(a);
+  $("s3svg").innerHTML = `
+    <polygon points="${pts(R / Math.cos(a))}" fill="none" stroke="var(--purple)" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" class="ring"/>
+    <polygon points="${pts(R)}" fill="var(--cool-soft)" stroke="var(--cool)" stroke-width="2.5"/>
+    <path d="M${cx - R} ${cy} H${cx + R}" class="across"/>
+    <text x="300" y="70" class="lab" text-anchor="start">${n} sides</text>
+    <text x="300" y="115" class="lab cool" text-anchor="start">inside shape: ${inside.toFixed(3)} diameters</text>
+    <text x="300" y="150" class="lab orange" text-anchor="start">circle: π, in between</text>
+    <text x="300" y="185" class="lab purple" text-anchor="start">outside shape: ${outside.toFixed(3)} diameters</text>`;
+  $("s3out").textContent = n;
+  $("s3work").innerHTML = n === 6
+    ? `<p>The hexagon's 6 sides are each a radius long. 6 radii = 3 diameters, so it's exactly <b>3</b> around.</p>
+       <p>The circle is a little bigger than the inside shape and a little smaller than the outside one, so π is between <b>3</b> and <b>${outside.toFixed(3)}</b>.</p>`
+    : `<p>With ${n} sides, π is squeezed between <b>${inside.toFixed(3)}</b> and <b>${outside.toFixed(3)}</b>.</p>
+       <p>${n === 96 ? "That's Archimedes' answer: π is between 3.141 and 3.143, so 3.14 is a great guess." : "Keep adding sides to squeeze it tighter."}</p>`;
+}
+$("s3range").addEventListener("input", draw3);
+draw3();
+
+/* Step 4: slices of a circle, laid out top-and-bottom as a near-rectangle π × r wide and r tall */
+function draw4() {
+  const n = +$("s4range").value, R = 70, cx = 85, cy = 110, a = (2 * Math.PI) / n;
+  const colorOf = (k) => (k < n / 2 ? "var(--cool-soft)" : "var(--mark)");
+  let html = "";
+  for (let k = 0; k < n; k++) {  // the circle: the top half one color, the bottom half the other
+    const t1 = -Math.PI + k * a, t2 = t1 + a;
+    html += `<path d="M${cx} ${cy} L${cx + R * Math.cos(t1)} ${cy + R * Math.sin(t1)} A${R} ${R} 0 0 1 ${cx + R * Math.cos(t2)} ${cy + R * Math.sin(t2)} Z"
+      fill="${colorOf(k)}" stroke="var(--ink)" stroke-width="1.2"/>`;
+  }
+  html += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--orange)" stroke-width="3"/>
+    <path d="M${cx} ${cy} H${cx + R}" class="across"/><text x="${cx + R / 2}" y="${cy - 8}" class="lab purple small">r</text>
+    <text x="185" y="${cy + 6}" class="lab">→</text>`;
+  // The row: top-half slices point down (arc on top), bottom-half slices point up (arc on the bottom).
+  const half = R * Math.sin(a / 2), h = R * Math.cos(a / 2), x0 = 215, top = cy - h / 2, bottom = cy + h / 2;
+  for (let k = 0; k < n; k++) {
+    const up = k % 2 === 0, tip = x0 + half * (k + 1);
+    const tipY = up ? top : bottom, edgeY = up ? bottom : top;
+    html += `<path d="M${tip} ${tipY} L${tip - half} ${edgeY} A${R} ${R} 0 0 ${up ? 0 : 1} ${tip + half} ${edgeY} Z"
+      fill="${up ? "var(--mark)" : "var(--cool-soft)"}" stroke="var(--ink)" stroke-width="1.2"/>`;
+  }
+  const width = half * (n + 1);
+  html += `<path d="M${x0 + half} ${top - 16} H${x0 + width}" stroke="var(--orange)" stroke-width="3"/>
+    <text x="${x0 + width / 2}" y="${top - 24}" class="lab orange small">half the way around = π × r</text>
+    <path d="M${x0 + width + 14} ${top} V${bottom}" class="across"/>
+    <text x="${x0 + width + 22}" y="${cy + 6}" class="lab purple small" text-anchor="start">r</text>`;
+  $("s4svg").innerHTML = html;
+  $("s4out").textContent = n;
+  $("s4work").innerHTML = `
+    <p>The way around the circle is π × diameter = 2 × π × r. Half of the slices' crust is on top and half is on the bottom, so each side is <b>π × r</b>.</p>
+    <p class="answer">area = width × height = (π × r) × r = π × r × r</p>
+    <p style="color:var(--muted)">${n < 16 ? "Bumpy, but almost a rectangle. Add more slices." : "So many slices that the bumps almost disappear: it's a rectangle."}</p>`;
+}
+$("s4range").addEventListener("input", draw4);
+draw4();
+
+/* Step 5: around or inside? */
+const JOBS = [
+  ["A fence all the way around a round garden", "around"], ["Grass seed to cover a round lawn", "inside"],
+  ["A ribbon around the edge of a round cake", "around"], ["Paint for the top of a round table", "inside"],
+  ["How far a bike wheel rolls in one turn", "around"], ["Carpet for a round room", "inside"],
+  ["A gold frame around a round mirror", "around"], ["Cheese to cover a whole pizza", "inside"],
+  ["Lights along the rim of a Ferris wheel", "around"], ["A round tablecloth to cover the table", "inside"],
+  ["How far you run going once around a round track", "around"], ["Frosting on the top of a round cookie", "inside"],
+];
+let s5 = { order: [], i: 0, right: 0, tries: 0, answered: false };
+function s5Show() {
+  if (s5.i >= s5.order.length) { s5.order = JOBS.slice().sort(() => Math.random() - 0.5); s5.i = 0; }
+  const [job] = s5.order[s5.i];
+  s5.answered = false;
+  $("s5story").textContent = job;
+  $("s5fb").textContent = "";
+  $("s5fb").className = "fb";
+}
+function s5Answer(choice) {
+  if (s5.answered) return;
+  const [, kind] = s5.order[s5.i];
+  s5.answered = true; s5.tries++;
+  const fb = $("s5fb");
+  if (choice === kind) {
+    s5.right++;
+    fb.textContent = kind === "around" ? "Yes! It goes around the edge: circumference = π × diameter."
+                                       : "Yes! It covers the inside: area = π × r × r.";
+    fb.className = "fb good";
+  } else {
+    fb.textContent = kind === "around" ? "Not this time. It's a length along the edge, so it's the circumference: π × diameter."
+                                       : "Not this time. It covers the whole inside, so it's the area: π × r × r.";
+    fb.className = "fb bad";
+  }
+  $("s5score").textContent = `${s5.right} of ${s5.tries} right`;
+}
+$("s5around").onclick = () => s5Answer("around");
+$("s5inside").onclick = () => s5Answer("inside");
+$("s5next").onclick = () => { s5.i++; s5Show(); };
+s5Show();
+</script>
+</body>
+</html>
