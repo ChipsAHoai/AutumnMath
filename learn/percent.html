@@ -188,8 +188,15 @@ input[type="range"] { width: 100%; accent-color: var(--cool); }
 .years .start { flex: 1.4 1 100px; border-color: var(--ink); background: var(--mark); color: var(--on-mark); }
 
 /* step 8: one number, three ways */
-.conv { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 24px; align-items: start; }
-.conv .grid100 { max-width: 220px; }
+.conv { display: grid; gap: 14px; }
+.pics { display: grid; grid-template-columns: repeat(2, minmax(0, 210px)); gap: 28px; justify-content: center; }
+.pics figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+.pics figcaption { font: 700 .95rem var(--body); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.pics .grid100, .pics svg { width: 100%; max-width: 210px; }
+.pie-slice { fill: var(--mark); }
+.pie-rest { fill: var(--paper); }
+.pie-line { stroke: var(--line); stroke-width: 1.5; }
+.pie-edge { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .card {
   border: 2px solid var(--line); border-radius: 14px; padding: 10px 8px; text-align: center;
@@ -202,7 +209,7 @@ input[type="range"] { width: 100%; accent-color: var(--cool); }
 .rules b { color: var(--cool); }
 
 @media (max-width: 600px) {
-  .conv { grid-template-columns: minmax(0, 1fr); }
+  .pics { gap: 16px; }
   .hundred { grid-template-columns: minmax(0, 1fr); }
   .grid100 { max-width: 320px; }
   .bench { padding: 18px; }
@@ -385,15 +392,18 @@ h1 .hl {
     <header>
       <span class="eyebrow">Step 8</span>
       <h2 id="s8">One number, three ways: fraction, decimal, percent</h2>
-      <p class="say">3/4, 0.75 and 75% all mean the same amount: 75 squares out of 100. They're three ways to write one number. Pick a number to see it all three ways, and how to get from one to the others.</p>
+      <p class="say">3/4, 0.75 and 75% all mean the same amount: 3 of 4 slices of a circle, or 75 squares out of 100. They're three ways to write one number. The circle shows the fraction; the 100 squares show the percent. Pick a number to see it all three ways, and how to get from one to the others.</p>
     </header>
     <div class="chips" id="s8pick" aria-label="Pick a number"></div>
     <div class="conv">
-      <div class="grid100" id="grid8" role="img" aria-label="100 squares, some colored"></div>
-      <div style="display:grid;gap:14px">
-        <div class="cards" id="s8cards"></div>
-        <div class="work" id="s8work"></div>
+      <div class="pics">
+        <figure><svg id="pie8" viewBox="0 0 200 200" role="img" aria-label="A circle cut into equal slices, some colored"></svg>
+          <figcaption id="pieCap"></figcaption></figure>
+        <figure><div class="grid100" id="grid8" role="img" aria-label="100 squares, some colored"></div>
+          <figcaption id="gridCap"></figcaption></figure>
       </div>
+      <div class="cards" id="s8cards"></div>
+      <div class="work" id="s8work"></div>
     </div>
     <div class="note" style="gap:6px">
       <h3>The moves</h3>
@@ -760,8 +770,18 @@ function step8() {
     lines.push(`<p>Decimal → fraction: ${dec} has ${places} decimal place${places > 1 ? "s" : ""}, so it's ${n} ${name}: ${simplify(n, d)}</p>`);
     lines.push(`<p>Decimal → percent: × 100, so move the point 2 places right. ${dec} → <b>${pctOf(n, d)}%</b></p>`);
   }
-  lines.push(`<p style="color:var(--muted)">On the grid: ${even ? "" : "about "}${pctOf(n, d)} of the 100 squares${part > 0.01 ? " (part of the last one)" : ""}.</p>`);
   $("s8work").innerHTML = lines.join("");
+  // The circle: the simplified fraction's bottom number of equal slices, its top number colored, from 12 o'clock.
+  const R = 92, C = 100, at = (k) => {
+    const a = (2 * Math.PI * k) / fd - Math.PI / 2;
+    return `${(C + R * Math.cos(a)).toFixed(2)} ${(C + R * Math.sin(a)).toFixed(2)}`;
+  };
+  const wedge = `M${C} ${C} L${at(0)} A${R} ${R} 0 ${fn / fd > 0.5 ? 1 : 0} 1 ${at(fn)} Z`;
+  const lines8 = fd <= 40 ? Array.from({ length: fd }, (_, k) => `<path class="pie-line" d="M${C} ${C} L${at(k)}"/>`).join("") : "";
+  $("pie8").innerHTML = `<circle class="pie-rest" cx="${C}" cy="${C}" r="${R}"/><path class="pie-slice" d="${wedge}"/>`
+    + `${lines8}<circle class="pie-edge" cx="${C}" cy="${C}" r="${R}"/>`;
+  $("pieCap").textContent = `${fn} of ${fd} equal slices`;
+  $("gridCap").textContent = `${even ? "" : "about "}${pctOf(n, d)} of 100 squares`;
 }
 step8();
 
