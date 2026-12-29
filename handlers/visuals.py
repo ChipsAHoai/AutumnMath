@@ -125,6 +125,56 @@ def missing_factor_svg(known: int, total: int) -> str:
     return _svg(width, top + rows * gap + margin, parts)
 
 
+CONVERT_FORMS = ("fraction", "decimal", "percent")
+# The rule for each move between forms, as two short lines under the arrow.
+CONVERT_RULES = {
+    ("fraction", "decimal"): ("top ÷ bottom", ""),
+    ("decimal", "percent"): ("× 100: move the", "point 2 places right"),
+    ("percent", "decimal"): ("÷ 100: move the", "point 2 places left"),
+    ("decimal", "fraction"): ("over 10, 100 or 1000", "by its places, then simplify"),
+    ("percent", "fraction"): ("put it over 100,", "then simplify"),
+}
+
+
+def convert_svg(start: str, goal: str, value: str) -> str:
+    """Fraction, decimal and percent in three boxes: the number she has, a ? where she's going, and the rule on
+    each arrow she needs. A fraction goes to a percent through the decimal."""
+    path = [start, "decimal", goal] if {start, goal} == {"fraction", "percent"} and start == "fraction" else [start, goal]
+    width, height, box_w, box_h, top = 600, 250, 130, 64, 84
+    xs = {form: 24 + i * 211 for i, form in enumerate(CONVERT_FORMS)}
+    parts = [_text(width / 2, 34, f"{start.title()} → {goal.title()}", size=20, display=True)]
+    for form in CONVERT_FORMS:
+        x = xs[form]
+        fill = MARK if form == goal else "#fff"
+        stroke = ORANGE if form == start else PURPLE if form == goal else LINE
+        parts.append(f'<rect x="{x}" y="{top}" width="{box_w}" height="{box_h}" rx="12" fill="{fill}" '
+                     f'stroke="{stroke}" stroke-width="3" />')
+        parts.append(_text(x + box_w / 2, top - 10, form.title(), size=14, fill=MUTED, bold=True))
+        inside = value if form == start else "?" if form == goal else ""
+        parts.append(_text(x + box_w / 2, top + box_h / 2 + 9, inside, size=24, display=True))
+    for a, b in zip(path, path[1:]):
+        first, second = CONVERT_RULES[(a, b)]
+        if abs(CONVERT_FORMS.index(a) - CONVERT_FORMS.index(b)) == 1:  # neighbors: a straight arrow between them
+            left, right = sorted((xs[a], xs[b]))
+            x1, x2 = (left + box_w + 6, right - 6) if xs[a] < xs[b] else (right - 6, left + box_w + 6)
+            y = top + box_h / 2
+            mid = (left + box_w + right) / 2
+            tip = 8 if x2 > x1 else -8
+            parts.append(f'<path d="M{x1} {y} H{x2}" stroke="{INK}" stroke-width="3" />'
+                         f'<path d="M{x2} {y} l{-tip} -6 v12 Z" fill="{INK}" />')
+            parts += [_text(mid, top + box_h + 34, first, size=14, bold=True),
+                      _text(mid, top + box_h + 54, second, size=14)]
+        else:  # percent straight back to fraction: an arc under the boxes
+            x1, x2 = xs[a] + box_w / 2, xs[b] + box_w / 2
+            y = top + box_h + 6
+            parts.append(f'<path d="M{x1} {y} Q{(x1 + x2) / 2} {y + 70} {x2 + 4} {y + 4}" fill="none" stroke="{INK}" '
+                         f'stroke-width="3" />'
+                         f'<path d="M{x2 + 2} {y + 2} l14 2 l-8 10 Z" fill="{INK}" />')
+            parts += [_text((x1 + x2) / 2, y + 30, first, size=14, bold=True),
+                      _text((x1 + x2) / 2, y + 50, second, size=14)]
+    return _svg(width, height, parts)
+
+
 def dot_grid_svg(rows: int, cols: int, step: int = 1) -> str:
     """Step 1: rows of dots with skip-count labels, the last left for the kid to find.
     Step 2: the same dots split the way that times table's trick says."""
@@ -1204,6 +1254,8 @@ def build_svg(hint, step: int = 1) -> str:
     kind = hint.get("kind")
     if kind == "dots":
         return dot_grid_svg(hint["a"], hint["b"], step)
+    if kind == "convert":
+        return convert_svg(hint["from"], hint["to"], hint["value"])
     if kind == "missing":
         return missing_factor_svg(hint["a"], hint["total"])
     if kind == "blocks":

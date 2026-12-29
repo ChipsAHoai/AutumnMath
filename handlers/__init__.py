@@ -1,10 +1,11 @@
 from . import arithmetic, fraction, alg, mix, multi_alg, hard_alg, line_eq, proportion, units, chain, geometry, parens, decimal_multi_div, slope, ruler, cm_ruler
-from . import common_multiples, percent, visuals
+from . import common_multiples, convert, percent, visuals
 
 registry = {
     "lcm": common_multiples.lcm,
     "gcf": common_multiples.gcf,
     "percent": percent.generate,
+    "convert": convert.generate,
     "+": arithmetic.plus,
     "-": arithmetic.minus,
     "x": arithmetic.times,

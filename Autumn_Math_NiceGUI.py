@@ -172,7 +172,7 @@ LEARN_TOPICS = {
 LEARN_PAGES = {
     "*": "multiplication.html", "x": "multiplication.html",
     "fraction": "fractions.html", "proportion": "fractions.html", "unit": "fractions.html", "chain": "fractions.html",
-    "percent": "percent.html",
+    "percent": "percent.html", "convert": "percent.html",
     "lcm": "lcm-gcf.html", "gcf": "lcm-gcf.html",
     "alg": "algebra.html", "multi_alg": "algebra.html", "hard_alg": "algebra.html",
     "slope": "slope.html", "line_eq": "slope.html",
@@ -346,7 +346,7 @@ TOPIC_NAMES = {
     "+": "adding", "-": "subtracting", "*": "times tables", "x": "times tables", "÷": "dividing",
     "fraction": "fractions", "alg": "equations", "multi_alg": "equations", "hard_alg": "harder equations",
     "mix": "mixed problems", "parens": "parentheses", "decimal_multi_div": "decimals", "slope": "slope",
-    "ruler": "inch ruler", "cm_ruler": "centimeter ruler", "lcm": "LCM", "gcf": "GCF", "percent": "percents", "line_eq": "line equations",
+    "ruler": "inch ruler", "cm_ruler": "centimeter ruler", "lcm": "LCM", "gcf": "GCF", "percent": "percents", "convert": "fractions, decimals & percents", "line_eq": "line equations",
     "proportion": "proportions", "unit": "unit conversions", "chain": "chain conversions", "geometry": "circles & volume",
 }
 
@@ -699,15 +699,36 @@ class MathQuizGame:
         if self.answer_pending or not self.in_play or self.choosing or self.solution is None:
             return  # nothing to answer: never count it as a miss
         user_input = self.input_text.strip()
-        if self.symbol == "percent":
+        if self.symbol in ("percent", "convert"):
             user_input = user_input.replace("$", "").replace("%", "").replace(",", "")
         elif self.symbol in ("chain", "geometry"):
             user_input = user_input.replace(",", "")  # 172,800 the way it's written in the question
         correct = False
         self.feedback_color = None
 
+        if self.symbol == "convert":
+            # The question names the form to write: a fraction in simplest form, or a decimal or percent (no fraction).
+            wants_fraction = "simplest form" in self.question
+            form = "decimal" if "as a decimal" in self.question else "percent"
+            problem = (None if not user_input else
+                       "Write it as a fraction, like 3/4." if wants_fraction and "/" not in user_input else
+                       f"Write it as a {form}, not a fraction." if not wants_fraction and "/" in user_input else None)
+            if not problem and wants_fraction:
+                try:
+                    num, den = (int(part) for part in user_input.split("/", 1))
+                    if den and math.gcd(num, den) != 1:
+                        problem = "Use simplest form (e.g., 1/4 instead of 2/8)."
+                except ValueError:
+                    pass  # not a fraction at all: "Invalid input" below
+            if problem:
+                self.feedback = problem
+                self.feedback_color = "#f07082"  # readable red on the dark page
+                self.input_text = ""
+                self.update_ui()
+                return
+
         try:
-            if self.symbol in ["fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler", "percent", "hard_alg", "line_eq", "unit", "chain", "geometry"]:
+            if self.symbol in ["fraction", "convert", "slope", "decimal_multi_div", "ruler", "cm_ruler", "percent", "hard_alg", "line_eq", "unit", "chain", "geometry"]:
                 if self.symbol == "ruler":
                     if "/" not in user_input:
                         raise ValueError("Fraction required for ruler")
@@ -1562,7 +1583,10 @@ app.add_static_files('/art', Path(__file__).resolve().parent / 'art')  # hero pi
 # ---------- REGISTER QUIZ PAGES ----------
 # make_quiz_page(15, "autumn", ["multi_alg", "fraction", "slope", "decimal_multi_div", "ruler", "cm_ruler"])
 #(15, "autumn", ["lcm", "gcf", "percent"])
-make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain", "geometry"])
+# Autumn's topics come up evenly, except fractions, decimals & percents (converting between all three), which
+# come up three times as often: a quarter of her problems.
+make_quiz_page(15, "autumn", {"lcm": 1, "gcf": 1, "percent": 1, "hard_alg": 1, "line_eq": 1, "proportion": 1, "unit": 1,
+                              "chain": 1, "geometry": 1, "convert": 3})
 # Molly practices the 2s through 9s: each problem picks one table, times 2 through 10, on either side.
 # The 9s are 60% of problems (21 of every 35); the 2s through 8s share the rest evenly, about 6% each.
 # 4 in 10 of the × problems are asked backwards, as a missing factor: 4 × __ = 28.

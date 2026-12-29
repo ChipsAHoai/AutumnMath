@@ -353,6 +353,54 @@ class QuizProgressTests(unittest.TestCase):
         self.assertEqual(self.storage['test']['question'], quiz.question)
         self.assertEqual(self.storage['test']['solution'], str(quiz.solution))
 
+    def test_fraction_decimal_percent_conversions(self):
+        from fractions import Fraction
+        import handlers.convert as convert
+        import handlers.visuals as visuals
+        # 3/11 rounds: 27.3% and 0.273; 3/8 comes out even.
+        self.assertEqual(convert.rounded(Fraction(3, 11) * 100, 1), Fraction('27.3'))
+        self.assertEqual(convert.rounded(Fraction(3, 11), 3), Fraction('0.273'))
+        self.assertEqual(convert.decimal_text(Fraction(3, 8)), '0.375')
+
+        def typed(quiz):  # the answer the way a kid would type it
+            if 'simplest form' in quiz.question:
+                return convert.fraction_text(quiz.solution)
+            return convert.decimal_text(quiz.solution)
+
+        for seed in range(60):
+            convert.random.seed(seed)
+            self.ui.timer.reset_mock()
+            quiz = self.quiz(ops=['convert'])
+            quiz.start()
+            self.assertEqual(len(quiz.follow_up_questions), 1)
+            ET.fromstring(visuals.build_svg(quiz.hint))
+            first = quiz.question
+            if 'simplest form' in first:
+                # A fraction that isn't reduced, or a decimal where a fraction goes, is a nudge, not a miss.
+                n, d = quiz.solution.numerator, quiz.solution.denominator
+                quiz.input_text = f"{n * 2}/{d * 2}"
+                quiz.check_answer()
+                self.assertIn('simplest form', quiz.feedback)
+                quiz.input_text = convert.decimal_text(quiz.solution)
+                quiz.check_answer()
+                self.assertIn('fraction', quiz.feedback)
+                self.assertEqual(quiz.wrong, 0)
+            quiz.input_text = typed(quiz)
+            quiz.check_answer()
+            self.assertTrue(quiz.answer_pending, (first, quiz.input_text, quiz.solution))
+            self.ui.timer.call_args.args[1]()  # on to the second step
+            self.assertNotEqual(quiz.question, first)
+            self.assertNotIn('simplest form', quiz.question)
+            ET.fromstring(visuals.build_svg(quiz.hint))
+            # A fraction where a decimal or percent goes is a nudge, too.
+            quiz.input_text = '1/2'
+            quiz.check_answer()
+            self.assertIn('not a fraction', quiz.feedback)
+            quiz.input_text = typed(quiz) + ('%' if 'percent' in quiz.question else '')
+            quiz.check_answer()
+            self.assertTrue(quiz.answer_pending, (quiz.question, quiz.input_text, quiz.solution))
+            self.assertEqual(quiz.wrong, 0)
+
     def test_wrong_answer_is_saved_without_advancing(self):
         quiz = self.quiz()
         quiz.start()
