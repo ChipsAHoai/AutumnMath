@@ -686,6 +686,33 @@ class QuizProgressTests(unittest.TestCase):
             arithmetic.times(quiz)
             self.assertRegex(quiz.question, r"^\d+ × \d+ = \?$")
 
+    def test_division_is_a_fraction_by_the_times_tables(self):
+        import re
+        import handlers.arithmetic as arithmetic
+        import handlers.visuals as visuals
+        quiz = SimpleNamespace(clear_plot=lambda: None, multiplication_range=(2, 10), times_table={4: 1, 9: 1})
+        for _ in range(500):
+            arithmetic.divide(quiz)
+            self.assertNotIn('÷', quiz.question)
+            total, divisor = map(int, re.fullmatch(r"(\d+)/(\d+) = \?", quiz.question).groups())
+            self.assertIn(divisor, (4, 9))
+            self.assertEqual(divisor * quiz.solution, total)
+            self.assertTrue(2 <= quiz.solution <= 10)
+            ET.fromstring(visuals.build_svg(quiz.hint))
+        # On the page it's drawn as a stacked fraction: 28 over a bar over 4.
+        self.assertIn('am-frac', application['stacked_fractions']('28/4 = ?'))
+
+    def test_weighted_ops_pick_by_weight(self):
+        quiz = MathQuizGame(total_problems=100, allowed_ops={'*': 2, '÷': 1}, name='test',
+                            multiplication_range=(2, 10), times_table={9: 1})
+        quiz.start()
+        picks = Counter()
+        for _ in range(3000):
+            quiz.generate_problem()
+            picks[quiz.symbol] += 1
+            self.assertIsNotNone(quiz.solution)
+        self.assertAlmostEqual(picks['÷'] / 3000, 1 / 3, delta=0.04)
+
     def test_proportions_have_whole_answers_and_safe_hints(self):
         import re
         import xml.dom.minidom

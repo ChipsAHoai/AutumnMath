@@ -43,16 +43,22 @@ def minus(quiz):
     quiz.clear_plot()
 
 
+def pick_table(quiz):
+    """The times table for this problem, or None: one table, or one picked from a list like [3, 4] evenly or a
+    dict like {3: 2, 6: 3} by weight."""
+    table = getattr(quiz, "times_table", None)
+    if isinstance(table, dict):
+        return random.choices(list(table), weights=list(table.values()))[0]
+    if isinstance(table, (list, tuple)):
+        return random.choice(table)
+    return table
+
+
 def times(quiz):
     lower, upper = quiz.multiplication_range
-    table = getattr(quiz, "times_table", None)
+    table = pick_table(quiz)
     if table:
-        # Practice one table, or pick one each time: from a list like [3, 4] evenly, or from a dict like
-        # {3: 2, 6: 3} by weight. It goes on either side so both orders get learned.
-        if isinstance(table, dict):
-            table = random.choices(list(table), weights=list(table.values()))[0]
-        elif isinstance(table, (list, tuple)):
-            table = random.choice(table)
+        # The table goes on either side so both orders get learned.
         x, y = table, random.randint(lower, upper)
         if random.random() < 0.5:
             x, y = y, x
@@ -72,9 +78,14 @@ def times(quiz):
 
 
 def divide(quiz):
-    divisor = random.randint(2, 12)
-    y = random.randint(2, 9)
-    x = divisor * y
-    quiz.solution = divisor
-    quiz.question = f"{x} ÷ {y} = ?"
+    """A division fact written as a fraction, 28/4 = ? (shown as 28 over a bar over 4, not with ÷). With times
+    tables, it divides by one of them and the answer comes from multiplication_range."""
+    table = pick_table(quiz)
+    if table:
+        divisor, answer = table, random.randint(*quiz.multiplication_range)
+    else:
+        divisor, answer = random.randint(2, 12), random.randint(2, 9)
+    quiz.solution = answer
+    quiz.question = f"{divisor * answer}/{divisor} = ?"
+    quiz.hint = {"kind": "missing", "a": divisor, "total": divisor * answer}
     quiz.clear_plot()

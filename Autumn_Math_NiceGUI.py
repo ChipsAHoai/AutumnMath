@@ -536,7 +536,9 @@ class MathQuizGame:
         self.after_correct = None
         self.hint = None
         self.hint_level = 0
-        self.symbol = random.choice(self.allowed_ops)
+        ops = self.allowed_ops  # a list picks evenly; a dict like {"*": 2, "÷": 1} picks by weight
+        self.symbol = (random.choices(list(ops), weights=list(ops.values()))[0] if isinstance(ops, dict)
+                       else random.choice(ops))
         self.solution = None
         self.question = ""
         self.question_svg = None
@@ -1276,7 +1278,7 @@ def create_svg_container(classes='w-[520px] h-[140px]'):
     return ui.html('', **options).classes(classes)
 
 
-def make_quiz_page(total_problems: int, name: str, ops: list, multiplication_range=(3, 12), times_table=None,
+def make_quiz_page(total_problems: int, name: str, ops, multiplication_range=(3, 12), times_table=None,
                    missing_factor=0):
     @ui.page(f'/{name}', dark=True)
     def page():
@@ -1563,8 +1565,10 @@ app.add_static_files('/art', Path(__file__).resolve().parent / 'art')  # hero pi
 make_quiz_page(15, "autumn", ["lcm", "gcf", "percent", "hard_alg", "line_eq", "proportion", "unit", "chain", "geometry"])
 # Molly practices the 2s through 9s: each problem picks one table, times 2 through 10, on either side.
 # The 9s are 60% of problems (21 of every 35); the 2s through 8s share the rest evenly, about 6% each.
-# 4 in 10 are asked backwards, as a missing factor: 4 × __ = 28.
-make_quiz_page(100, "molly", ["*"], times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 21},
+# 4 in 10 of the × problems are asked backwards, as a missing factor: 4 × __ = 28.
+# A third of her problems are division by the same tables, written as a fraction: 28/4 = ? (28 over a bar
+# over 4, no ÷ sign).
+make_quiz_page(100, "molly", {"*": 2, "÷": 1}, times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 21},
                multiplication_range=(2, 10), missing_factor=0.4)
 
 
