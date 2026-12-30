@@ -419,7 +419,7 @@ def format_duration(seconds: float) -> str:
 # ---------- BASE QUIZ CLASS ----------
 class MathQuizGame:
     def __init__(self, total_problems=20, allowed_ops=None, name="player", multiplication_range=(3, 12),
-                 times_table=None, story=False, missing_factor=0):
+                 times_table=None, story=False, missing_factor=0, multiply_range=None):
         self.total_problems = total_problems
         self.allowed_ops = allowed_ops or ["+"]
         self.name = name
@@ -429,6 +429,8 @@ class MathQuizGame:
         self.times_table = times_table
         # The share of × problems asked as a missing factor, like "4 × __ = 28" (0 to 1)
         self.missing_factor = missing_factor
+        # The other number in a straight × problem, if bigger than the facts: (11, 99) gives 8 × 65
+        self.multiply_range = multiply_range
         # Story mode: a voyage (see story.py) decides how many problems there are and when the game ends.
         # There are no hearts: a miss only makes the way longer.
         self.story = story
@@ -1301,13 +1303,14 @@ def create_svg_container(classes='w-[520px] h-[140px]'):
 
 
 def make_quiz_page(total_problems: int, name: str, ops, multiplication_range=(3, 12), times_table=None,
-                   missing_factor=0):
+                   missing_factor=0, multiply_range=None):
     @ui.page(f'/{name}', dark=True)
     def page():
         story_mode = is_story(name)
         quiz = MathQuizGame(total_problems=total_problems,
                             allowed_ops=ops, name=name, multiplication_range=multiplication_range,
-                            times_table=times_table, story=story_mode, missing_factor=missing_factor)
+                            times_table=times_table, story=story_mode, missing_factor=missing_factor,
+                            multiply_range=multiply_range)
         ui.add_css(AVATAR_DANCE_CSS)
         ui.add_css(BATTLE_CSS)
         ui.keyboard(on_key=lambda e: handle_keyboard_event(quiz, e), repeating=False,
@@ -1588,13 +1591,14 @@ app.add_static_files('/art', Path(__file__).resolve().parent / 'art')  # hero pi
 # come up three times as often: a quarter of her problems.
 make_quiz_page(15, "autumn", {"lcm": 1, "gcf": 1, "percent": 1, "hard_alg": 1, "line_eq": 1, "proportion": 1, "unit": 1,
                               "chain": 1, "geometry": 1, "convert": 3})
-# Molly practices the 2s through 9s: each problem picks one table, times 2 through 10, on either side.
+# Molly practices the 2s through 9s: each problem picks one table. A straight × problem is the table times a
+# two-digit number (8 × 65), on either side; the missing-factor and division problems stay on the facts, 2 through 10.
 # The 9s are 60% of problems (21 of every 35); the 2s through 8s share the rest evenly, about 6% each.
 # 4 in 10 of the × problems are asked backwards, as a missing factor: 4 × __ = 28.
 # A third of her problems are division by the same tables, written as a fraction: 28/4 = ? (28 over a bar
 # over 4, no ÷ sign).
 make_quiz_page(100, "molly", {"*": 2, "÷": 1}, times_table={2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 21},
-               multiplication_range=(2, 10), missing_factor=0.4)
+               multiplication_range=(2, 10), missing_factor=0.4, multiply_range=(11, 99))
 
 
 

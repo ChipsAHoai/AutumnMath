@@ -734,6 +734,35 @@ class QuizProgressTests(unittest.TestCase):
             arithmetic.times(quiz)
             self.assertRegex(quiz.question, r"^\d+ × \d+ = \?$")
 
+    def test_two_digit_multiplication_with_a_break_apart_hint(self):
+        import re
+        import handlers.arithmetic as arithmetic
+        import handlers.visuals as visuals
+        quiz = SimpleNamespace(clear_plot=lambda: None, multiplication_range=(2, 10), times_table={8: 1, 9: 1},
+                               missing_factor=0.4, multiply_range=(11, 99))
+        straight = 0
+        for _ in range(2000):
+            arithmetic.times(quiz)
+            match = re.fullmatch(r"(\d+) × (\d+) = \?", quiz.question)
+            if not match:  # missing factor: still the facts
+                self.assertTrue(2 <= quiz.solution <= 10)
+                continue
+            straight += 1
+            small, big = sorted(map(int, match.groups()))
+            self.assertIn(small, (8, 9))
+            self.assertTrue(11 <= big <= 99)  # only one number has two digits
+            self.assertEqual(quiz.solution, small * big)
+            self.assertEqual(quiz.hint, {"kind": "split", "a": small, "b": big})
+            for step in range(1, visuals.hint_steps(quiz.hint) + 1):
+                svg = visuals.build_svg(quiz.hint, step)
+                ET.fromstring(svg)
+                self.assertNotIn(f">{quiz.solution}<", svg)  # the parts, never the answer
+        self.assertGreater(straight, 1000)
+        # Division stays on the facts.
+        for _ in range(200):
+            arithmetic.divide(quiz)
+            self.assertTrue(2 <= quiz.solution <= 10)
+
     def test_division_is_a_fraction_by_the_times_tables(self):
         import re
         import handlers.arithmetic as arithmetic

@@ -110,6 +110,32 @@ def times_trick(a: int, b: int):
     return None
 
 
+def split_times_svg(a: int, b: int, step: int = 1) -> str:
+    """For 8 × 65: a rectangle a tall and b wide, cut into tens and ones (8 × 60 and 8 × 5).
+    Step 1 asks each part; step 2 shows the parts' answers and leaves the adding to her."""
+    tens, ones = b - b % 10, b % 10
+    parts = [(tens, ORANGE), (ones, PURPLE)] if ones and tens else [(b, ORANGE)]
+    margin, top, height = 56, 70, 120
+    widths = [max(110, 300 * n / b) for n, _ in parts]
+    width = margin + sum(widths) + 30
+    title = (f"{a} × {b}: break {b} into {tens} + {ones}" if ones and tens else
+             f"{a} × {b} is {a} × {b // 10} tens" if not ones else f"{a} × {b}")
+    out = [_text(width / 2, 32, title, size=19, display=True),
+           _text(margin - 16, top + height / 2 + 7, str(a), size=22, display=True, fill=INK)]
+    x = margin
+    for (n, color), w in zip(parts, widths):
+        out.append(f'<rect x="{x}" y="{top}" width="{w}" height="{height}" rx="8" fill="{color}" fill-opacity=".18" '
+                   f'stroke="{color}" stroke-width="3" />')
+        out.append(_text(x + w / 2, top - 10, str(n), size=20, display=True, fill=color))
+        out.append(_text(x + w / 2, top + height / 2 + 8, f"{a} × {n}" if step < 2 else f"{a * n}", size=22,
+                         display=True))
+        x += w
+    note = (f"Find {a} × {b // 10}, then put a 0 on the end." if not ones else
+            "Multiply each part." if step < 2 else f"Now add: {' + '.join(str(a * n) for n, _ in parts)} = ?")
+    out.append(_text(width / 2, top + height + 36, note, size=17, bold=True))
+    return _svg(width, top + height + 56, out)
+
+
 def missing_factor_svg(known: int, total: int) -> str:
     """For "4 × __ = 28": rows of 4 dots, skip-counting up to 28. Counting the rows finds the missing factor."""
     gap, radius, margin, top = 26, 9, 24, 48
@@ -1240,6 +1266,8 @@ def hint_steps(hint) -> int:
     kind = hint.get("kind")
     if kind == "dots":
         return 2 if times_trick(hint["a"], hint["b"]) else 1
+    if kind == "split":
+        return 2 if hint["b"] % 10 else 1
     if kind == "scale":
         return max(1, len(balance.solve(hint["L"], hint["R"])) - 1)
     if kind == "fraction":
@@ -1258,6 +1286,8 @@ def build_svg(hint, step: int = 1) -> str:
         return convert_svg(hint["from"], hint["to"], hint["value"])
     if kind == "missing":
         return missing_factor_svg(hint["a"], hint["total"])
+    if kind == "split":
+        return split_times_svg(hint["a"], hint["b"], step)
     if kind == "blocks":
         return base_ten_svg(hint["a"], hint["b"], hint["op"])
     if kind == "venn":

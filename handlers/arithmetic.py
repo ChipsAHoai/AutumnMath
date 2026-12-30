@@ -55,8 +55,11 @@ def pick_table(quiz):
 
 
 def times(quiz):
-    lower, upper = quiz.multiplication_range
     table = pick_table(quiz)
+    backwards = random.random() < getattr(quiz, "missing_factor", 0)
+    # Facts use multiplication_range; a straight × problem can use a bigger multiply_range (like 8 × 65).
+    big = getattr(quiz, "multiply_range", None)
+    lower, upper = quiz.multiplication_range if backwards or not big else big
     if table:
         # The table goes on either side so both orders get learned.
         x, y = table, random.randint(lower, upper)
@@ -64,8 +67,8 @@ def times(quiz):
             x, y = y, x
     else:
         x, y = random.randint(lower, upper), random.randint(lower, upper)
-    if random.random() < getattr(quiz, "missing_factor", 0):
-        # Asked backwards: the table's number is shown, the other factor is the answer. "4 × __ = 28"
+    if backwards:
+        # The table's number is shown, the other factor is the answer. "4 × __ = 28"
         known, missing = (x, y) if x == table or not table else (y, x)
         quiz.solution = missing
         quiz.question = f"{known} × __ = {x * y}" if known == x else f"__ × {known} = {x * y}"
@@ -73,7 +76,10 @@ def times(quiz):
     else:
         quiz.solution = x * y
         quiz.question = f"{x} × {y} = ?"
-        quiz.hint = {"kind": "dots", "a": x, "b": y}
+        small, other = sorted((x, y))
+        # A two-digit number is broken apart into tens and ones (8 × 65 = 8 × 60 + 8 × 5); facts get dots.
+        quiz.hint = ({"kind": "split", "a": small, "b": other} if big and other >= 10 and small < 10
+                     else {"kind": "dots", "a": x, "b": y})
     quiz.clear_plot()
 
 
